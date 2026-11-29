@@ -11,6 +11,7 @@ interface KanbanCardProps {
   piece: Piece;
   isUpdating: boolean;
   onStatusChange: (slug: string, nextStatus: PieceStatus) => void;
+  onOpenMedia?: (piece: Piece) => void;
   onDragStart: (event: DragEvent<HTMLElement>, slug: string) => void;
   onDragEnd: () => void;
 }
@@ -24,10 +25,13 @@ export function KanbanCard({
   piece,
   isUpdating,
   onStatusChange,
+  onOpenMedia,
   onDragStart,
   onDragEnd,
 }: KanbanCardProps) {
   const sourceCount = piece.sources.length;
+  const hasRawVideo = Boolean(piece.media.raw);
+  const hasEditedVideo = Boolean(piece.media.edited);
 
   return (
     <article
@@ -52,33 +56,49 @@ export function KanbanCard({
         <p className="card-excerpt">{piece.script.hook}</p>
       )}
 
-      {sourceCount > 0 && (
+      {(sourceCount > 0 || hasRawVideo || hasEditedVideo) && (
         <div className="card-meta">
-          <span className="meta-pill">
-            {sourceCount === 1 ? '1 fuente científica' : `${sourceCount} fuentes científicas`}
-          </span>
+          {sourceCount > 0 && (
+            <span className="meta-pill">
+              {sourceCount === 1 ? '1 fuente científica' : `${sourceCount} fuentes científicas`}
+            </span>
+          )}
+          {hasRawVideo && <span className="media-pill">Vídeo bruto</span>}
+          {hasEditedVideo && <span className="media-pill media-pill-edited">Vídeo editado</span>}
         </div>
       )}
 
       <div className="card-footer">
-        <label className="sr-only" htmlFor={`status-${piece.slug}`}>
-          Cambiar estado de {piece.title}
-        </label>
-        <select
-          id={`status-${piece.slug}`}
-          className="status-select"
-          value={piece.status}
-          disabled={isUpdating}
-          onChange={(event) =>
-            onStatusChange(piece.slug, event.target.value as PieceStatus)
-          }
-        >
-          {PRODUCTION_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {PIECE_STATUS_LABELS[status]}
-            </option>
-          ))}
-        </select>
+        <div className="card-footer-row">
+          <label className="sr-only" htmlFor={`status-${piece.slug}`}>
+            Cambiar estado de {piece.title}
+          </label>
+          <select
+            id={`status-${piece.slug}`}
+            className="status-select"
+            value={piece.status}
+            disabled={isUpdating}
+            onChange={(event) =>
+              onStatusChange(piece.slug, event.target.value as PieceStatus)
+            }
+          >
+            {PRODUCTION_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {PIECE_STATUS_LABELS[status]}
+              </option>
+            ))}
+          </select>
+          {onOpenMedia && (
+            <button
+              type="button"
+              className="btn-media-trigger"
+              onClick={() => onOpenMedia(piece)}
+              title="Subir o previsualizar vídeo"
+            >
+              Vídeo
+            </button>
+          )}
+        </div>
       </div>
     </article>
   );

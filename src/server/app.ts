@@ -14,6 +14,7 @@ import {
   PieceRepository,
 } from './piece-repository.js';
 import { registerContentEvents } from './content-watcher.js';
+import { registerMediaRoutes } from './media-routes.js';
 
 export interface BuildServerOptions {
   rootDir: string;
@@ -88,6 +89,11 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
       }
       throw error;
     }
+  });
+
+  await registerMediaRoutes(app, {
+    repository,
+    rootDir: options.rootDir,
   });
 
   const staticDir = options.staticDir ?? path.join(options.rootDir, 'dist', 'web');
