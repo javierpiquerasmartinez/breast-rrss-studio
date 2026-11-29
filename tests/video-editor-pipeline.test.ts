@@ -446,7 +446,7 @@ describe('Video editor pipeline (Fase 3)', () => {
     expect(fullscreenHtml).toContain('data-mode="fullscreen"');
 
     // Verify CapCutKitAssembler staged INPUT-CONTRACT.md files and ran replay + graphics
-    const jobDir = path.join(fakeKitDir, 'projects', slug);
+    const jobDir = path.join(path.dirname(fakeKitDir), 'projects', slug);
     const cuts = JSON.parse(
       await fs.readFile(path.join(jobDir, 'transcript', 'cuts.json'), 'utf-8'),
     );

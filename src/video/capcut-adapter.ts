@@ -108,15 +108,18 @@ export class CapCutKitAssembler implements CapCutAssembler {
       'utf-8',
     );
 
-    // Stage capcut-bridge.py INPUT-CONTRACT.md files under <CAPCUT_KIT_DIR>/projects/<slug>/
-    const jobDir = path.join(resolvedKitDir, 'projects', request.slug);
+    // Stage capcut-bridge.py INPUT-CONTRACT.md files under <parent-of-CAPCUT_KIT_DIR>/projects/<slug>/
+    // (capcut-bridge.py computes repo = Path(__file__).resolve().parent.parent)
+    const jobDir = path.join(path.dirname(resolvedKitDir), 'projects', request.slug);
+    const rawDir = path.join(jobDir, 'raw');
     const transcriptDir = path.join(jobDir, 'transcript');
     const assetsDir = path.join(jobDir, 'assets');
+    await fs.mkdir(rawDir, { recursive: true });
     await fs.mkdir(transcriptDir, { recursive: true });
     await fs.mkdir(assetsDir, { recursive: true });
 
     const rawFilename = path.basename(request.manifest.rawVideoPath);
-    await fs.copyFile(request.manifest.rawVideoPath, path.join(jobDir, rawFilename));
+    await fs.copyFile(request.manifest.rawVideoPath, path.join(rawDir, rawFilename));
 
     const maxSubtitleEnd = request.manifest.subtitles.at(-1)?.endSec ?? 60;
     const maxGraphicEnd = request.manifest.graphics.reduce(
