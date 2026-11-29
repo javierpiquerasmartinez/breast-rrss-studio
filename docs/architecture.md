@@ -51,6 +51,7 @@ flowchart LR
 | `content/<slug>/media/` | Vídeos pesados (`raw.*` grabado a cámara, clips generados y `edited.*` final) | No (`.gitignore`) | App web (subida) y agentes (`link-raw-video` / Fase 3) |
 | `context/*.md` | **Base de Conocimiento** (`formatos.md`, `estilo_y_tono.md`, `fuentes_cientificas.md`, `disclaimers.md`, `ejemplos_aprobados/`) | Sí | Creadora (app web) y agente redactor (con confirmación explícita) |
 | `docs/*.md` | Documentación viva renderizada en la pestaña **Guía** (`architecture.md`, `agents-and-skills.md`, `creator-playbook.md`) | Sí | Desarrolladores y agentes al cambiar el sistema |
+| `automation/` | Pipeline diario *headless*, notificador unidireccional de Telegram y plantilla `launchd` (Fase 2) | Sí | Desarrolladores y ejecución programada en Mac Mini |
 | `.agents/skills/` | Definiciones de skills compartidas por Antigravity y Claude Code | Sí | Desarrolladores y agentes |
 
 ## 3. Ciclo de vida de la Pieza
