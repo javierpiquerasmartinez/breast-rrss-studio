@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react';
 import {
   PIECE_STATUS_LABELS,
   PRODUCTION_STATUSES,
@@ -15,6 +15,7 @@ import {
 import { CreatePieceModal } from './components/CreatePieceModal.js';
 import { DiscardedArchive } from './components/DiscardedArchive.js';
 import { KanbanCard } from './components/KanbanCard.js';
+import { useContentEvents } from './hooks/useContentEvents.js';
 import { PieceMediaModal } from './components/MediaPanel.js';
 
 type ActiveView = 'board' | 'discarded';
@@ -31,6 +32,16 @@ export function App() {
   const [draggedSlug, setDraggedSlug] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<PieceStatus | null>(null);
   const [mediaPieceSlug, setMediaPieceSlug] = useState<string | null>(null);
+
+  const loadPieces = useCallback(async () => {
+    try {
+      const loaded = await fetchPieces({ includeDiscarded: true });
+      setPieces(loaded);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al cargar el tablero.');
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -62,6 +73,13 @@ export function App() {
     [pieces],
   );
 
+  const handleContentEvent = useCallback(() => {
+    void loadPieces();
+  }, [loadPieces]);
+
+  const { status: liveStatus } = useContentEvents({
+    onEvent: handleContentEvent,
+  });
   const selectedMediaPiece =
     mediaPieceSlug ? pieces.find((piece) => piece.slug === mediaPieceSlug) ?? null : null;
 
@@ -198,6 +216,17 @@ export function App() {
         </nav>
 
         <div className="topbar-actions">
+          <span
+            className={`live-indicator live-${liveStatus}`}
+            title="Sincronización automática con archivos en disco"
+          >
+            <span className="live-dot" aria-hidden="true" />
+            {liveStatus === 'connected'
+              ? 'En vivo'
+              : liveStatus === 'reconnecting'
+                ? 'Reconectando…'
+                : 'Conectando…'}
+          </span>
           <button
             type="button"
             className="btn-primary"

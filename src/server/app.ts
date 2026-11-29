@@ -14,6 +14,7 @@ import {
   PieceNotFoundError,
   PieceRepository,
 } from './piece-repository.js';
+import { registerContentEvents } from './content-watcher.js';
 import { registerMediaRoutes } from './media-routes.js';
 
 export interface BuildServerOptions {
@@ -29,6 +30,8 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   app.get('/api/health', async () => {
     return { ok: true };
   });
+
+  await registerContentEvents(app, options.rootDir);
 
   app.get('/api/pieces', async (request, reply) => {
     const parsedQuery = PieceListQuerySchema.safeParse(request.query);
