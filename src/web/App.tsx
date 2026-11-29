@@ -8,8 +8,12 @@ import {
 import { createPiece, fetchPieces, updatePieceStatus } from './api.js';
 import { CreatePieceModal } from './components/CreatePieceModal.js';
 import { KanbanCard } from './components/KanbanCard.js';
+import { KnowledgeBaseView } from './components/KnowledgeBaseView.js';
+
+type ActiveView = 'board' | 'knowledge_base';
 
 export function App() {
+  const [activeView, setActiveView] = useState<ActiveView>('board');
   const [pieces, setPieces] = useState<Piece[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -134,6 +138,25 @@ export function App() {
           </div>
         </div>
 
+        <nav className="topbar-nav" aria-label="Vistas principales">
+          <button
+            type="button"
+            className={`nav-tab${activeView === 'board' ? ' is-active' : ''}`}
+            onClick={() => setActiveView('board')}
+            aria-current={activeView === 'board' ? 'page' : undefined}
+          >
+            Tablero
+          </button>
+          <button
+            type="button"
+            className={`nav-tab${activeView === 'knowledge_base' ? ' is-active' : ''}`}
+            onClick={() => setActiveView('knowledge_base')}
+            aria-current={activeView === 'knowledge_base' ? 'page' : undefined}
+          >
+            Base de Conocimiento
+          </button>
+        </nav>
+
         <div className="topbar-actions">
           <span className="piece-counter">
             {activePieces.length}{' '}
@@ -164,7 +187,9 @@ export function App() {
       )}
 
       <main className="board-container">
-        {isLoading ? (
+        {activeView === 'knowledge_base' ? (
+          <KnowledgeBaseView />
+        ) : isLoading ? (
           <div className="loading-state">Cargando tablero editorial…</div>
         ) : (
           <section className="kanban-board" aria-label="Tablero Kanban de piezas">

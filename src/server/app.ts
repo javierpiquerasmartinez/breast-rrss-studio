@@ -13,6 +13,7 @@ import {
   PieceNotFoundError,
   PieceRepository,
 } from './piece-repository.js';
+import { registerContextRoutes } from './context-routes.js';
 
 export interface BuildServerOptions {
   rootDir: string;
@@ -86,6 +87,8 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
       throw error;
     }
   });
+
+  registerContextRoutes(app, options.rootDir);
 
   const staticDir = options.staticDir ?? path.join(options.rootDir, 'dist', 'web');
   if (fs.existsSync(staticDir)) {
