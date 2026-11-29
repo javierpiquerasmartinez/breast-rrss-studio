@@ -23,7 +23,7 @@ const EXT_TO_CONTENT_TYPE: Record<string, string> = {
   '.m4v': 'video/x-m4v',
 };
 
-const ALLOWED_VIDEO_EXTENSIONS = new Set(Object.keys(EXT_TO_CONTENT_TYPE));
+export const ALLOWED_VIDEO_EXTENSIONS = new Set(Object.keys(EXT_TO_CONTENT_TYPE));
 
 type MediaKind = 'raw' | 'edited';
 
@@ -257,6 +257,45 @@ export async function registerMediaRoutes(
           .header('Content-Length', fileSize)
           .type(contentType)
           .send(fs.createReadStream(resolvedPath));
+      },
+    );
+
+    scope.delete<{ Params: { slug: string; kind: string } }>(
+      '/api/pieces/:slug/media/:kind',
+      async (request, reply) => {
+        const parsedSlug = SlugSchema.safeParse(request.params.slug);
+        if (!parsedSlug.success) {
+          return reply.status(400).send({ error: 'Slug de pieza no válido' });
+        }
+
+        const kind = parseMediaKind(request.params.kind);
+        if (!kind) {
+          return reply.status(400).send({ error: 'Tipo de medio no válido (usa raw o edited)' });
+        }
+
+        const slug = parsedSlug.data;
+        const piece = await repository.getPiece(slug);
+        if (!piece) {
+          return reply.status(404).send({ error: 'Pieza no encontrada' });
+        }
+
+        const relativePath = piece.media[kind];
+        if (!relativePath) {
+          return reply.status(404).send({ error: 'No hay archivo de vídeo vinculado' });
+        }
+
+        const resolvedPath = resolveSafeMediaPath(rootDir, slug, relativePath);
+        if (!resolvedPath) {
+          return reply.status(400).send({ error: 'Ruta de medio no válida' });
+        }
+
+        await fsp.rm(resolvedPath, { force: true });
+
+        const updated = await repository.updatePiece(slug, {
+          media: kind === 'raw' ? { raw: null } : { edited: null },
+        });
+
+        return reply.status(200).send({ piece: updated });
       },
     );
   });

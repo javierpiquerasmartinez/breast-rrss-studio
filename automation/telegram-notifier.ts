@@ -136,20 +136,21 @@ export function formatDailyRadarSummary(input: DailyRadarSummaryInput): string {
   lines.push(`<b>Breast RRSS Studio — Radar diario (${escapeHtml(dateLabel)})</b>`);
 
   if (count === 0) {
-    lines.push('No se han añadido nuevas Piezas a Radar hoy (0 propuestas).');
+    lines.push('No se han añadido nuevas Piezas a Radar hoy (0 Piezas).');
     lines.push('');
     lines.push(`Abrir tablero: ${escapeHtml(input.studioUrl)}`);
     return lines.join('\n');
   }
 
   if (evergreenOnly) {
-    const noun = count === 1 ? 'propuesta' : 'propuestas';
+    const noun = count === 1 ? 'Pieza' : 'Piezas';
     lines.push(
       `Sin actualidad científica relevante hoy: ${count} ${noun} de respaldo <b>Tema Evergreen</b> en Radar.`,
     );
   } else {
-    const noun = count === 1 ? 'propuesta nueva' : 'propuestas nuevas';
-    lines.push(`${count} ${noun} en Radar listas para revisión:`);
+    const noun = count === 1 ? 'Pieza nueva' : 'Piezas nuevas';
+    const ready = count === 1 ? 'lista' : 'listas';
+    lines.push(`${count} ${noun} en Radar ${ready} para revisión:`);
   }
 
   lines.push('');

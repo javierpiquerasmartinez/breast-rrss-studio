@@ -17,15 +17,15 @@ flowchart LR
 
 ## Receta 1: Revisar el Radar
 
-**Cuándo usarla:** cada mañana (o tras un barrido de investigación) para decidir qué propuestas merecen convertirse en vídeo y cuáles descartar.
+**Cuándo usarla:** cada mañana (o tras un barrido de investigación) para decidir qué **Piezas** merecen convertirse en vídeo y cuáles descartar.
 
 1. Abre la aplicación web y entra en la pestaña **Tablero**.
-2. Revisa la columna **Radar**: cada tarjeta muestra el título, formato y las fuentes científicas validadas.
+2. Revisa la columna **Radar**: cada **Pieza** muestra el título, formato y las fuentes científicas validadas.
 3. Haz clic en una **Pieza** para abrir su detalle y verificar la sección de **Fuentes científicas** (título, fecha, enlace directo y resumen de evidencia).
 4. Decide una de estas tres acciones:
    - **Aprobar para guionizar:** anota el título o `slug` y sigue la [Receta 3: Redactar un Guion](#receta-3-redactar-un-guion-con-indicaciones-visuales).
    - **Guardar para más adelante:** déjala en **Radar**.
-   - **Rechazar el tema:** cambia su estado a **Descartado** desde el selector de la tarjeta o el editor. El tema desaparece del tablero principal y pasa a la pestaña **Descartado** como memoria negativa para que el agente investigador no vuelva a proponerlo. *(Si cambias de opinión, puedes restaurarlo desde esa misma pestaña.)*
+   - **Rechazar el tema:** cambia su estado a **Descartado** desde el selector de la **Pieza** o el editor. El tema desaparece del tablero principal y pasa a la pestaña **Descartado** como memoria negativa para que el agente investigador no vuelva a proponerlo. *(Si cambias de opinión, puedes restaurarlo desde esa misma pestaña.)*
 
 ---
 
@@ -43,7 +43,7 @@ O para **Temas Evergreen**:
 > «Propón 3 Temas Evergreen sobre dudas frecuentes de pacientes antes de una mamografía o biopsia de mama y créalos en Radar.»
 
 3. El agente consultará únicamente las fuentes permitidas de `context/fuentes_cientificas.md`, comprobará el histórico y los temas en **Descartado**, y guardará las nuevas **Piezas** directamente en **Radar** (sin redactar guiones).
-4. Vuelve a la aplicación web: verás aparecer las tarjetas nuevas en **Radar** en tiempo real sin necesidad de recargar.
+4. Vuelve a la aplicación web: verás aparecer las nuevas **Piezas** en **Radar** en tiempo real sin necesidad de recargar.
 
 ---
 
@@ -62,7 +62,7 @@ O para **Temas Evergreen**:
    - Usa la **vista de lectura limpia** para leer el texto en voz alta y comprobar que suena natural con tu forma de hablar.
 4. Cuando estés satisfecha con el **Guion**, mueve la **Pieza** a **Pendiente de grabar**.
 
-> **Nota sobre cambios simultáneos:** Si el agente actualiza una **Pieza** mientras tú la tienes abierta con cambios sin guardar, la web te avisará al guardar (conflicto de versión) para que elijas entre recargar los cambios del agente o conservar los tuyos.
+> **Nota sobre cambios simultáneos:** Si el agente actualiza una **Pieza** mientras tú la tienes abierta sin cambios locales, el editor se recarga automáticamente en vivo. Si tienes cambios sin guardar, la web muestra un aviso inmediato (y valida conflictos de versión al guardar) para que elijas entre recargar la versión de disco o conservar tus cambios locales.
 
 ---
 
@@ -73,7 +73,7 @@ O para **Temas Evergreen**:
 ### Opción A — Desde la aplicación web (recomendada en el día a día)
 
 1. En el **Tablero**, localiza la **Pieza** en la columna **Pendiente de grabar**.
-2. Abre el panel de medios de la tarjeta (o dentro del editor de la **Pieza**).
+2. Abre el panel de medios de la **Pieza** (desde el botón **Vídeo** en el tablero o en la pestaña **Vídeo** del editor).
 3. Arrastra o selecciona el archivo de vídeo grabado (`.mp4`, `.mov`, `.webm`, `.mkv` o `.m4v`).
 4. El archivo se guarda en la carpeta local de la **Pieza** (`content/<slug>/media/`) y el estado cambia **automáticamente** a **Pendiente de editar**.
 5. Puedes reproducirlo y avanzar por la línea de tiempo directamente desde la web para verificar audio y encuadre.
@@ -106,13 +106,13 @@ El agente copiará el vídeo a `content/<slug>/media/raw.mov` y moverá automát
 **Cuándo usarla:** cuando el vídeo final ya está montado y revisado (estado **Editado**) y quieres planificar cuándo sale en Instagram, TikTok y YouTube.
 
 1. Mueve la **Pieza** a **Editado** una vez subido y revisado el montaje final.
-2. Haz clic en el panel de **Publicación por Plataforma** de la tarjeta o abre la pestaña **Calendario Editorial**.
+2. Abre el panel de **Publicación por Plataforma** de la **Pieza** (desde las píldoras de plataforma en el tablero, en la pestaña **Plataformas** del editor o desde el **Calendario Editorial**).
 3. Para cada red social (**Instagram**, **TikTok**, **YouTube**) configura de forma independiente:
    - **Estado:** `no aplica`, `pendiente`, `agendado` o `publicado`.
    - **Fecha objetivo** de publicación.
    - **Copy y hashtags** adaptados (con el disclaimer médico correspondiente).
-4. En el **Calendario Editorial** verás cada publicación agendada o publicada diferenciada por plataforma, y podrás abrir directamente la **Pieza** haciendo clic sobre cualquier evento.
-5. Cuando publiques el vídeo en la **primera plataforma** y cambies su estado a `publicado`, la **Pieza** pasará **automáticamente** a la columna **Publicado**, manteniendo visibles en su tarjeta y en el calendario las demás redes que sigan agendadas o pendientes.
+4. En el **Calendario Editorial** verás cada publicación agendada o publicada diferenciada por plataforma, y podrás abrir directamente el editor completo de la **Pieza** haciendo clic sobre cualquier evento.
+5. Cuando publiques el vídeo en la **primera plataforma** y cambies su estado a `publicado`, la **Pieza** pasará **automáticamente** a la columna **Publicado**, manteniendo visibles en la **Pieza** y en el calendario las demás redes que sigan agendadas o pendientes.
 
 ---
 

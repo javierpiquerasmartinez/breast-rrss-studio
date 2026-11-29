@@ -261,6 +261,77 @@ describe('Media HTTP API (real Fastify + tempDir)', () => {
     }
   });
 
+  it('deletes a local raw or edited video via DELETE /api/pieces/:slug/media/:kind, removes the file, and clears piece.md', async () => {
+    const server = await buildServer({ rootDir: tempDir });
+    try {
+      const createRes = await server.inject({
+        method: 'POST',
+        url: '/api/pieces',
+        payload: {
+          title: 'Eliminación segura de vídeo local',
+          format: 'reel_educativo',
+          status: 'to_record',
+        },
+      });
+      expect(createRes.statusCode).toBe(201);
+      const created = createRes.json().piece;
+
+      const uploadRes = await server.inject({
+        method: 'POST',
+        url: `/api/pieces/${created.slug}/media/raw`,
+        headers: {
+          'content-type': 'video/mp4',
+          'x-filename': 'bruto.mp4',
+        },
+        payload: Buffer.from('fake-raw-video-to-delete'),
+      });
+      expect(uploadRes.statusCode).toBe(200);
+      expect(uploadRes.json().piece.media.raw).toBe('media/raw.mp4');
+
+      const savedPath = path.join(tempDir, 'content', created.slug, 'media', 'raw.mp4');
+      await expect(fs.access(savedPath)).resolves.toBeUndefined();
+
+      const deleteRes = await server.inject({
+        method: 'DELETE',
+        url: `/api/pieces/${created.slug}/media/raw`,
+      });
+      expect(deleteRes.statusCode).toBe(200);
+      expect(deleteRes.json().piece.media.raw).toBeNull();
+
+      await expect(fs.access(savedPath)).rejects.toThrow();
+
+      const pieceMd = await fs.readFile(
+        path.join(tempDir, 'content', created.slug, 'piece.md'),
+        'utf-8',
+      );
+      expect(pieceMd).toContain('raw: null');
+
+      // Deleting again when no media is linked returns 404
+      const secondDelete = await server.inject({
+        method: 'DELETE',
+        url: `/api/pieces/${created.slug}/media/raw`,
+      });
+      expect(secondDelete.statusCode).toBe(404);
+
+      // Path traversal via piece.media.raw is blocked on DELETE too
+      await server.inject({
+        method: 'PATCH',
+        url: `/api/pieces/${created.slug}`,
+        payload: { media: { raw: '../piece.md' } },
+      });
+      const traversalDelete = await server.inject({
+        method: 'DELETE',
+        url: `/api/pieces/${created.slug}/media/raw`,
+      });
+      expect(traversalDelete.statusCode).toBe(400);
+      await expect(
+        fs.access(path.join(tempDir, 'content', created.slug, 'piece.md')),
+      ).resolves.toBeUndefined();
+    } finally {
+      await server.close();
+    }
+  });
+
   it('excludes content/*/media/ from git via .gitignore', async () => {
     const gitignore = await fs.readFile(path.join(process.cwd(), '.gitignore'), 'utf-8');
     expect(gitignore).toContain('content/*/media/');

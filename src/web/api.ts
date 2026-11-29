@@ -150,3 +150,20 @@ export async function uploadRawVideo(slug: string, file: File): Promise<Piece> {
   }
   return data.piece;
 }
+
+export async function deletePieceMedia(
+  slug: string,
+  kind: 'raw' | 'edited',
+): Promise<Piece> {
+  const response = await fetch(
+    `/api/pieces/${encodeURIComponent(slug)}/media/${kind}`,
+    {
+      method: 'DELETE',
+    },
+  );
+  const data = (await response.json()) as { piece?: Piece; error?: string };
+  if (!response.ok || !data.piece) {
+    throw new Error(data.error ?? 'No se pudo eliminar el vídeo.');
+  }
+  return data.piece;
+}

@@ -7,6 +7,7 @@ import {
   SlugSchema,
   UpdatePieceInputSchema,
 } from '../shared/piece.js';
+import { ALLOWED_VIDEO_EXTENSIONS } from '../server/media-routes.js';
 import { PieceRepository } from '../server/piece-repository.js';
 
 export interface CliResult {
@@ -38,7 +39,6 @@ interface ParsedArgs {
 }
 
 const BOOLEAN_FLAGS = new Set(['style-examples', 'stdin', 'help']);
-const ALLOWED_VIDEO_EXTENSIONS = new Set(['.mp4', '.mov', '.webm', '.mkv', '.m4v']);
 
 function parseArgs(argv: string[]): ParsedArgs {
   const positionals: string[] = [];

@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { PIECE_STATUS_LABELS, type Piece } from '../../shared/piece.js';
-import { getPieceMediaUrl, uploadRawVideo } from '../api.js';
+import { deletePieceMedia, getPieceMediaUrl, uploadRawVideo } from '../api.js';
 
 interface MediaPanelProps {
   piece: Piece;
@@ -11,6 +11,7 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [deletingKind, setDeletingKind] = useState<'raw' | 'edited' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -28,6 +29,27 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
       setError(err instanceof Error ? err.message : 'Error al subir el vídeo bruto.');
     } finally {
       setIsUploading(false);
+    }
+  }
+
+  async function handleDeleteMedia(kind: 'raw' | 'edited') {
+    setError(null);
+    setSuccessMessage(null);
+    setDeletingKind(kind);
+    try {
+      const updated = await deletePieceMedia(piece.slug, kind);
+      onPieceUpdated(updated);
+      setSuccessMessage(
+        kind === 'raw'
+          ? 'Vídeo bruto eliminado de la carpeta local.'
+          : 'Vídeo editado eliminado de la carpeta local.',
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Error al eliminar el vídeo local.',
+      );
+    } finally {
+      setDeletingKind(null);
     }
   }
 
@@ -121,7 +143,20 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
         <div className="media-player-card">
           <div className="media-player-header">
             <h3>Vídeo bruto</h3>
-            {piece.media.raw && <span className="media-path-badge">{piece.media.raw}</span>}
+            {piece.media.raw && (
+              <div className="media-player-header-actions">
+                <span className="media-path-badge">{piece.media.raw}</span>
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  disabled={isUploading || deletingKind !== null}
+                  onClick={() => void handleDeleteMedia('raw')}
+                  aria-label="Eliminar vídeo bruto"
+                >
+                  {deletingKind === 'raw' ? 'Eliminando…' : 'Eliminar'}
+                </button>
+              </div>
+            )}
           </div>
           {piece.media.raw ? (
             <video
@@ -141,7 +176,20 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
         <div className="media-player-card">
           <div className="media-player-header">
             <h3>Vídeo editado</h3>
-            {piece.media.edited && <span className="media-path-badge">{piece.media.edited}</span>}
+            {piece.media.edited && (
+              <div className="media-player-header-actions">
+                <span className="media-path-badge">{piece.media.edited}</span>
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  disabled={isUploading || deletingKind !== null}
+                  onClick={() => void handleDeleteMedia('edited')}
+                  aria-label="Eliminar vídeo editado"
+                >
+                  {deletingKind === 'edited' ? 'Eliminando…' : 'Eliminar'}
+                </button>
+              </div>
+            )}
           </div>
           {piece.media.edited ? (
             <video

@@ -41,7 +41,7 @@ export class PieceConflictError extends Error {
   }
 }
 
-function computeVersion(rawContent: string): string {
+export function computeVersion(rawContent: string): string {
   return crypto.createHash('sha256').update(rawContent).digest('hex').slice(0, 16);
 }
 

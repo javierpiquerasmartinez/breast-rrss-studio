@@ -735,6 +735,16 @@ body {
   font-weight: 600;
 }
 
+.media-player-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor-embedded-panel {
+  padding: 20px;
+}
+
 .media-path-badge {
   font-size: 0.72rem;
   color: var(--text-secondary);

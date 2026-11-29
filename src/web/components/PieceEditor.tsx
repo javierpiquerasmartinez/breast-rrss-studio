@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { PieceContentEvent } from '../../shared/content-events.js';
 import {
   ALL_PIECE_STATUSES,
   DEFAULT_PIECE_FORMATS,
@@ -6,20 +7,31 @@ import {
   VISUAL_CUE_MODE_LABELS,
   type Piece,
   type PieceStatus,
+  type PlatformsPatch,
   type ScientificSource,
   type ScriptSections,
   type VisualCue,
   type VisualCueMode,
 } from '../../shared/piece.js';
-import { fetchPiece, PieceConflictError, updatePiece } from '../api.js';
+import {
+  fetchPiece,
+  PieceConflictError,
+  updatePiece,
+  updatePiecePlatforms,
+} from '../api.js';
+import { useExternalPieceSync } from '../hooks/useContentEvents.js';
+import { ExternalChangeBanner } from './ExternalChangeBanner.js';
+import { MediaPanel } from './MediaPanel.js';
+import { PlatformsPanel } from './PlatformsPanel.js';
 
 interface PieceEditorProps {
   piece: Piece;
+  latestContentEvent?: PieceContentEvent | null;
   onClose: () => void;
   onSaved: (updated: Piece) => void;
 }
 
-type EditorMode = 'edit' | 'read';
+type EditorMode = 'edit' | 'read' | 'media' | 'platforms';
 
 interface DraftState {
   title: string;
@@ -160,12 +172,19 @@ function renderAnnotatedText(text: string, cues: VisualCue[]): ReactNode {
   });
 }
 
-export function PieceEditor({ piece, onClose, onSaved }: PieceEditorProps) {
+export function PieceEditor({
+  piece,
+  latestContentEvent = null,
+  onClose,
+  onSaved,
+}: PieceEditorProps) {
   const [draft, setDraft] = useState<DraftState>(() => toDraftState(piece));
   const [loadedVersion, setLoadedVersion] = useState<string | undefined>(piece.version);
   const [mode, setMode] = useState<EditorMode>('edit');
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSavingPlatforms, setIsSavingPlatforms] = useState(false);
+  const [isReloadingExternal, setIsReloadingExternal] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [conflictPiece, setConflictPiece] = useState<Piece | null>(null);
@@ -176,6 +195,55 @@ export function PieceEditor({ piece, onClose, onSaved }: PieceEditorProps) {
   const hookRef = useRef<HTMLTextAreaElement | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement | null>(null);
   const ctaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const reloadPieceFromDisk = useCallback(
+    async (slug: string) => {
+      setIsReloadingExternal(true);
+      try {
+        const fresh = await fetchPiece(slug);
+        setDraft(toDraftState(fresh));
+        setLoadedVersion(fresh.version);
+        setIsDirty(false);
+        setConflictPiece(null);
+        setSaveError(null);
+        setSaveSuccess(false);
+        onSaved(fresh);
+      } catch (err) {
+        setSaveError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudo recargar la pieza desde disco.',
+        );
+      } finally {
+        setIsReloadingExternal(false);
+      }
+    },
+    [onSaved],
+  );
+
+  const {
+    externalChange,
+    handleContentEvent,
+    reloadFromDisk,
+    keepLocalChanges,
+  } = useExternalPieceSync({
+    slug: piece.slug,
+    currentVersion: loadedVersion,
+    hasUnsavedChanges: isDirty,
+    onAutoReload: reloadPieceFromDisk,
+    onDeleted: () => {
+      onClose();
+    },
+  });
+
+  const lastHandledEventRef = useRef<PieceContentEvent | null>(latestContentEvent);
+  useEffect(() => {
+    if (!latestContentEvent || latestContentEvent === lastHandledEventRef.current) {
+      return;
+    }
+    lastHandledEventRef.current = latestContentEvent;
+    handleContentEvent(latestContentEvent);
+  }, [latestContentEvent, handleContentEvent]);
 
   // Sync latest piece from disk when opening editor
   useEffect(() => {
@@ -193,6 +261,28 @@ export function PieceEditor({ piece, onClose, onSaved }: PieceEditorProps) {
       active = false;
     };
   }, [piece.slug]);
+
+  function handleMediaUpdated(updated: Piece) {
+    setLoadedVersion(updated.version);
+    if (!isDirtyRef.current) {
+      setDraft(toDraftState(updated));
+    }
+    onSaved(updated);
+  }
+
+  async function handleSavePlatforms(platforms: PlatformsPatch) {
+    setIsSavingPlatforms(true);
+    try {
+      const updated = await updatePiecePlatforms(piece.slug, platforms);
+      setLoadedVersion(updated.version);
+      if (!isDirtyRef.current) {
+        setDraft(toDraftState(updated));
+      }
+      onSaved(updated);
+    } finally {
+      setIsSavingPlatforms(false);
+    }
+  }
 
   const spokenTextCombined = useMemo(
     () => `${draft.script.hook}\n${draft.script.body}\n${draft.script.cta}`.toLowerCase(),
@@ -411,7 +501,7 @@ export function PieceEditor({ piece, onClose, onSaved }: PieceEditorProps) {
         </div>
 
         <div className="editor-toolbar-right">
-          <div className="mode-toggle" role="tablist" aria-label="Modo de vista del guion">
+          <div className="mode-toggle" role="tablist" aria-label="Secciones de la pieza">
             <button
               type="button"
               role="tab"
@@ -430,6 +520,24 @@ export function PieceEditor({ piece, onClose, onSaved }: PieceEditorProps) {
             >
               Vista de lectura
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'media'}
+              className={`mode-toggle-btn${mode === 'media' ? ' is-active' : ''}`}
+              onClick={() => setMode('media')}
+            >
+              Vídeo
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'platforms'}
+              className={`mode-toggle-btn${mode === 'platforms' ? ' is-active' : ''}`}
+              onClick={() => setMode('platforms')}
+            >
+              Plataformas
+            </button>
           </div>
 
           <button
@@ -442,6 +550,15 @@ export function PieceEditor({ piece, onClose, onSaved }: PieceEditorProps) {
           </button>
         </div>
       </div>
+
+      {externalChange && (
+        <ExternalChangeBanner
+          event={externalChange}
+          onReload={reloadFromDisk}
+          onKeepLocal={keepLocalChanges}
+          isReloading={isReloadingExternal}
+        />
+      )}
 
       {conflictPiece && (
         <div className="conflict-banner" role="alert">
@@ -488,7 +605,19 @@ export function PieceEditor({ piece, onClose, onSaved }: PieceEditorProps) {
         </div>
       )}
 
-      {mode === 'read' ? (
+      {mode === 'media' ? (
+        <div className="editor-card editor-embedded-panel">
+          <MediaPanel piece={piece} onPieceUpdated={handleMediaUpdated} />
+        </div>
+      ) : mode === 'platforms' ? (
+        <div className="editor-card editor-embedded-panel">
+          <PlatformsPanel
+            piece={piece}
+            isSaving={isSavingPlatforms}
+            onSave={handleSavePlatforms}
+          />
+        </div>
+      ) : mode === 'read' ? (
         <article className="reading-view" aria-label="Vista de lectura limpia del guion">
           <header className="reading-header">
             <div className="reading-badges">

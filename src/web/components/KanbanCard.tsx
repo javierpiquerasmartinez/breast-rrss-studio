@@ -15,9 +15,9 @@ import {
 interface KanbanCardProps {
   piece: Piece;
   isUpdating: boolean;
-  onOpen?: (piece: Piece) => void;
+  onOpenEditor?: (piece: Piece) => void;
   onStatusChange: (slug: string, nextStatus: PieceStatus) => void;
-  onOpenPiece?: (slug: string) => void;
+  onOpenPlatforms?: (slug: string) => void;
   onOpenMedia?: (piece: Piece) => void;
   onDragStart: (event: DragEvent<HTMLElement>, slug: string) => void;
   onDragEnd: () => void;
@@ -74,9 +74,9 @@ function describePlatform(platform: PlatformKey, pub: PlatformPublication): stri
 export function KanbanCard({
   piece,
   isUpdating,
-  onOpen,
+  onOpenEditor,
   onStatusChange,
-  onOpenPiece,
+  onOpenPlatforms,
   onOpenMedia,
   onDragStart,
   onDragEnd,
@@ -88,11 +88,11 @@ export function KanbanCard({
 
   return (
     <article
-      className={`kanban-card${isUpdating ? ' is-updating' : ''}${onOpen ? ' is-clickable' : ''}`}
+      className={`kanban-card${isUpdating ? ' is-updating' : ''}${onOpenEditor ? ' is-clickable' : ''}`}
       draggable={!isUpdating}
       onDragStart={(event) => onDragStart(event, piece.slug)}
       onDragEnd={onDragEnd}
-      onClick={() => onOpen?.(piece)}
+      onClick={() => onOpenEditor?.(piece)}
       aria-label={`Pieza: ${piece.title}`}
     >
       <div className="card-badges">
@@ -147,7 +147,7 @@ export function KanbanCard({
               type="button"
               className={`platform-pill platform-status-${pub.status}`}
               title={describePlatform(platform, pub)}
-              onClick={() => onOpenPiece?.(piece.slug)}
+              onClick={() => onOpenPlatforms?.(piece.slug)}
             >
               <span className="platform-pill-code">
                 {PLATFORM_SHORT_LABELS[platform]}

@@ -6,7 +6,7 @@ Este diseño permite que la aplicación web visual y los agentes externos (Antig
 
 ## 1. Topología Mac Mini + MacBook Air
 
-El **Mac Mini** actúa como nodo único donde residen el repositorio Git, los archivos multimedia pesados, el servidor HTTP local (Fastify), la interfaz web (Vite + React) y la automatización programada. El **MacBook Air** (o el móvil en Fase 2) accede únicamente a través del navegador por red local (LAN) o Tailscale, evitando conflictos de Git multi-máquina y sincronización de vídeos pesados.
+El **Mac Mini** actúa como nodo único donde residen el repositorio Git, los archivos multimedia pesados, el servidor HTTP local (Fastify), la interfaz web (Vite + React) y la automatización programada. El **MacBook Air** (o el móvil) accede únicamente a través del navegador por red local (LAN) o Tailscale, evitando conflictos de Git multi-máquina y sincronización de vídeos pesados.
 
 ```mermaid
 flowchart LR
@@ -16,10 +16,11 @@ flowchart LR
 
   subgraph MacMini["Mac Mini (Nodo único principal)"]
     Server["Servidor HTTP Fastify (API REST + Range vídeo + SSE)"]
-    Watcher["File Watcher (chokidar / fs.watch)"]
-    CLI["CLI validada (src/cli/studio-pieces.ts)"]
+    Watcher["File Watcher (fs.watch)"]
+    CLI["CLI de Piezas (src/cli/studio-pieces.ts)"]
+    VideoCLI["CLI de vídeo (src/cli/studio-video-editor.ts + src/video/)"]
     Agents["Agentes externos (Antigravity / Claude Code)"]
-    Cron["Automatización launchd 07:00 (Fase 2)"]
+    Cron["Automatización launchd 07:00 (automation/)"]
 
     subgraph Disk["Repositorio local en disco"]
       Content["content/<slug>/piece.md (Markdown + YAML en Git)"]
@@ -37,21 +38,24 @@ flowchart LR
   Watcher -->|"Observa cambios en disco"| Content
   Watcher -->|"Notifica eventos SSE"| Server
   Agents -->|"Invocan skills"| CLI
+  Agents -->|"Invocan postproducción"| VideoCLI
   CLI <-->|"Validación Zod (PieceSchema)"| Content
   CLI -->|"Vincula vídeo bruto"| Media
+  VideoCLI <-->|"Lee Indicaciones Visuales / marca Editado"| Content
+  VideoCLI <-->|"Genera HyperFrames + proyecto CapCut"| Media
   Agents -->|"Leen / proponen mejoras"| Context
-  Cron -.->|"CLI headless (ADR-0002)"| Agents
+  Cron -->|"CLI headless (ADR-0002)"| Agents
 ```
 
 ## 2. Estructura de archivos en disco
 
 | Ruta | Propósito | Versionado en Git | Quién escribe |
 | --- | --- | --- | --- |
-| `content/<slug>/piece.md` | **Pieza** individual: frontmatter YAML (estado, formato, fuentes científicas, plataformas, medios) y cuerpo Markdown del **Guion** | Sí | App web y agentes (vía `studio-pieces.ts`) |
-| `content/<slug>/media/` | Vídeos pesados (`raw.*` grabado a cámara, clips generados y `edited.*` final) | No (`.gitignore`) | App web (subida) y agentes (`link-raw-video` / Fase 3) |
+| `content/<slug>/piece.md` | **Pieza** individual: frontmatter YAML (estado, formato, fuentes científicas, plataformas, medios) y cuerpo Markdown del **Guion** | Sí | App web y agentes (vía `studio-pieces.ts` / `studio-video-editor.ts`) |
+| `content/<slug>/media/` | Vídeos pesados (`raw.*` grabado a cámara, gráficos `graphics/`, proyecto CapCut y `edited.*` final) | No (`.gitignore`) | App web (subida / borrado) y agentes (`link-raw-video` / `studio-video-editor.ts`) |
 | `context/*.md` | **Base de Conocimiento** (`formatos.md`, `estilo_y_tono.md`, `fuentes_cientificas.md`, `disclaimers.md`, `ejemplos_aprobados/`) | Sí | Creadora (app web) y agente redactor (con confirmación explícita) |
 | `docs/*.md` | Documentación viva renderizada en la pestaña **Guía** (`architecture.md`, `agents-and-skills.md`, `creator-playbook.md`) | Sí | Desarrolladores y agentes al cambiar el sistema |
-| `automation/` | Pipeline diario *headless*, notificador unidireccional de Telegram y plantilla `launchd` (Fase 2) | Sí | Desarrolladores y ejecución programada en Mac Mini |
+| `automation/` | Pipeline diario *headless*, notificador unidireccional de Telegram y plantilla `launchd` | Sí | Desarrolladores y ejecución programada en Mac Mini |
 | `.agents/skills/` | Definiciones de skills compartidas por Antigravity y Claude Code | Sí | Desarrolladores y agentes |
 
 ## 3. Ciclo de vida de la Pieza
@@ -77,7 +81,7 @@ stateDiagram-v2
 
 ### Reglas de transición automática
 
-1. **Solo `Radar` en investigación:** el agente investigador (`studio-researcher`) y el futuro pipeline diario (Fase 2) crean **Piezas** exclusivamente en estado **Radar** (`radar`), nunca en **Borrador** sin aprobación previa de la creadora.
+1. **Solo `Radar` en investigación:** el agente investigador (`studio-researcher`) y el pipeline diario (`automation/run-daily-radar.ts`) crean **Piezas** exclusivamente en estado **Radar** (`radar`), nunca en **Borrador** sin aprobación previa de la creadora.
 2. **Vídeo bruto → `Pendiente de editar`:** al subir un vídeo bruto desde la app web o vincularlo con `studio-pieces.ts link-raw-video`, la **Pieza** pasa automáticamente a **Pendiente de editar** (`to_edit`).
 3. **Primera plataforma publicada → `Publicado`:** al marcar cualquiera de las plataformas (`instagram`, `tiktok` o `youtube`) en estado `publicado`, la **Pieza** pasa automáticamente a **Publicado** (`published`), manteniendo visibles en el **Calendario Editorial** el resto de plataformas pendientes o agendadas.
 
@@ -99,7 +103,7 @@ sequenceDiagram
   Fastify-->>Creadora: Estado actualizado en tiempo real
 
   Note over Creadora,Disco: Control de conflictos al guardar desde la web
-  Creadora->>Fastify: PATCH /api/pieces/:slug (con expectedUpdatedAt)
+  Creadora->>Fastify: PATCH /api/pieces/:slug (con version: hash SHA-256 del archivo)
   alt El archivo no cambió en disco
     Fastify->>Disco: Escribe piece.md validado con Zod
     Fastify-->>Creadora: 200 OK (Pieza guardada)
@@ -112,6 +116,7 @@ sequenceDiagram
 ## 5. Módulos técnicos principales
 
 - **Dominio compartido (`src/shared/`):** esquemas Zod (`PieceSchema`, filtros, **Base de Conocimiento**, **Guía**), máquina de estados y serialización bidireccional Markdown + YAML.
-- **Servidor HTTP (`src/server/`):** API REST de **Piezas**, proyección del **Calendario Editorial**, subida y streaming de vídeo con cabeceras HTTP `Range` (`206 Partial Content`), lectura/escritura de **Base de Conocimiento**, lectura segura de **Guía** y canal SSE.
-- **CLI de agentes (`src/cli/studio-pieces.ts`):** punto de entrada determinista para que cualquier agente lea, cree, actualice, descarte o vincule vídeos respetando exactamente las mismas reglas que la web.
-- **Aplicación web (`src/web/`):** vistas de Tablero Kanban, Editor de **Pieza** (**Guion** + **Indicaciones Visuales** + fuentes + plataformas + vídeo), **Calendario Editorial**, archivo de **Descartado**, **Base de Conocimiento** y pestaña **Guía** de solo lectura.
+- **Servidor HTTP (`src/server/`):** API REST de **Piezas**, proyección del **Calendario Editorial**, subida, borrado y streaming de vídeo con cabeceras HTTP `Range` (`206 Partial Content`), lectura/escritura de **Base de Conocimiento**, lectura segura de **Guía** y canal SSE (`fs.watch`).
+- **CLIs de agentes (`src/cli/studio-pieces.ts` y `src/cli/studio-video-editor.ts`):** puntos de entrada deterministas para gestionar **Piezas** y ejecutar la postproducción respetando exactamente las mismas reglas que la web.
+- **Motor de postproducción (`src/video/`):** planificador de **Indicaciones Visuales**, renderizador determinista HyperFrames y ensamblador de proyectos CapCut (`capcut-kit`).
+- **Aplicación web (`src/web/`):** vistas de Tablero Kanban, Editor de **Pieza** (**Guion** + **Indicaciones Visuales** + fuentes + vídeo + plataformas con sincronización SSE en vivo), **Calendario Editorial**, archivo de **Descartado**, **Base de Conocimiento** y pestaña **Guía** de solo lectura.

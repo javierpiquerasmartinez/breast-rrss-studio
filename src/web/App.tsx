@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react';
+import type { PieceContentEvent } from '../shared/content-events.js';
 import {
   PIECE_STATUS_LABELS,
   PRODUCTION_STATUSES,
@@ -34,7 +35,7 @@ type ActiveView = 'board' | 'calendar' | 'discarded' | 'knowledge_base' | 'guide
 export function App() {
   const [pieces, setPieces] = useState<Piece[]>([]);
   const [activeView, setActiveView] = useState<ActiveView>('board');
-  const [selectedPieceSlug, setSelectedPieceSlug] = useState<string | null>(null);
+  const [selectedPlatformsSlug, setSelectedPlatformsSlug] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<BoardFilterState>(EMPTY_BOARD_FILTERS);
@@ -44,8 +45,9 @@ export function App() {
   const [updatingSlugs, setUpdatingSlugs] = useState<Set<string>>(new Set());
   const [draggedSlug, setDraggedSlug] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<PieceStatus | null>(null);
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [selectedEditorSlug, setSelectedEditorSlug] = useState<string | null>(null);
   const [mediaPieceSlug, setMediaPieceSlug] = useState<string | null>(null);
+  const [latestContentEvent, setLatestContentEvent] = useState<PieceContentEvent | null>(null);
 
   const loadPieces = useCallback(async () => {
     try {
@@ -87,17 +89,21 @@ export function App() {
     [pieces],
   );
 
-  const selectedEditorPiece = selectedSlug
-    ? pieces.find((piece) => piece.slug === selectedSlug) ?? null
+  const selectedEditorPiece = selectedEditorSlug
+    ? pieces.find((piece) => piece.slug === selectedEditorSlug) ?? null
     : null;
 
-  const selectedPlatformsPiece = selectedPieceSlug
-    ? pieces.find((piece) => piece.slug === selectedPieceSlug) ?? null
+  const selectedPlatformsPiece = selectedPlatformsSlug
+    ? pieces.find((piece) => piece.slug === selectedPlatformsSlug) ?? null
     : null;
 
-  const handleContentEvent = useCallback(() => {
-    void loadPieces();
-  }, [loadPieces]);
+  const handleContentEvent = useCallback(
+    (event: PieceContentEvent) => {
+      setLatestContentEvent(event);
+      void loadPieces();
+    },
+    [loadPieces],
+  );
 
   const { status: liveStatus } = useContentEvents({
     onEvent: handleContentEvent,
@@ -125,11 +131,11 @@ export function App() {
     filters.q.trim() || filters.format || filters.platform || filters.platformStatus,
   );
 
-  function handlePieceSaved(updated: Piece) {
+  const handlePieceSaved = useCallback((updated: Piece) => {
     setPieces((current) =>
       current.map((item) => (item.slug === updated.slug ? updated : item)),
     );
-  }
+  }, []);
 
   async function handleCreatePiece(input: {
     title: string;
@@ -242,7 +248,7 @@ export function App() {
             type="button"
             className={`view-tab${!selectedEditorPiece && activeView === 'board' ? ' is-active' : ''}`}
             onClick={() => {
-              setSelectedSlug(null);
+              setSelectedEditorSlug(null);
               setActiveView('board');
             }}
             aria-current={!selectedEditorPiece && activeView === 'board' ? 'page' : undefined}
@@ -254,7 +260,7 @@ export function App() {
             type="button"
             className={`view-tab${!selectedEditorPiece && activeView === 'calendar' ? ' is-active' : ''}`}
             onClick={() => {
-              setSelectedSlug(null);
+              setSelectedEditorSlug(null);
               setActiveView('calendar');
             }}
             aria-current={!selectedEditorPiece && activeView === 'calendar' ? 'page' : undefined}
@@ -265,7 +271,7 @@ export function App() {
             type="button"
             className={`view-tab${!selectedEditorPiece && activeView === 'discarded' ? ' is-active' : ''}`}
             onClick={() => {
-              setSelectedSlug(null);
+              setSelectedEditorSlug(null);
               setActiveView('discarded');
             }}
             aria-current={!selectedEditorPiece && activeView === 'discarded' ? 'page' : undefined}
@@ -277,7 +283,7 @@ export function App() {
             type="button"
             className={`view-tab${!selectedEditorPiece && activeView === 'knowledge_base' ? ' is-active' : ''}`}
             onClick={() => {
-              setSelectedSlug(null);
+              setSelectedEditorSlug(null);
               setActiveView('knowledge_base');
             }}
             aria-current={!selectedEditorPiece && activeView === 'knowledge_base' ? 'page' : undefined}
@@ -288,7 +294,7 @@ export function App() {
             type="button"
             className={`view-tab${!selectedEditorPiece && activeView === 'guide' ? ' is-active' : ''}`}
             onClick={() => {
-              setSelectedSlug(null);
+              setSelectedEditorSlug(null);
               setActiveView('guide');
             }}
             aria-current={!selectedEditorPiece && activeView === 'guide' ? 'page' : undefined}
@@ -343,7 +349,8 @@ export function App() {
         ) : selectedEditorPiece ? (
           <PieceEditor
             piece={selectedEditorPiece}
-            onClose={() => setSelectedSlug(null)}
+            latestContentEvent={latestContentEvent}
+            onClose={() => setSelectedEditorSlug(null)}
             onSaved={handlePieceSaved}
           />
         ) : activeView === 'discarded' ? (
@@ -356,7 +363,7 @@ export function App() {
         ) : activeView === 'calendar' ? (
           <EditorialCalendar
             pieces={activePieces}
-            onOpenPiece={(slug) => setSelectedPieceSlug(slug)}
+            onOpenPiece={(slug) => setSelectedEditorSlug(slug)}
             onUpdatePlatforms={handleUpdatePlatforms}
           />
         ) : (
@@ -410,9 +417,9 @@ export function App() {
                             key={piece.slug}
                             piece={piece}
                             isUpdating={updatingSlugs.has(piece.slug)}
-                            onOpen={(opened) => setSelectedSlug(opened.slug)}
+                            onOpenEditor={(opened) => setSelectedEditorSlug(opened.slug)}
                             onStatusChange={handleStatusChange}
-                            onOpenPiece={(slug) => setSelectedPieceSlug(slug)}
+                            onOpenPlatforms={(slug) => setSelectedPlatformsSlug(slug)}
                             onOpenMedia={(target) => setMediaPieceSlug(target.slug)}
                             onDragStart={handleDragStart}
                             onDragEnd={handleDragEnd}
@@ -438,7 +445,7 @@ export function App() {
       <PiecePlatformsModal
         piece={selectedPlatformsPiece}
         isSaving={isSavingPlatforms}
-        onClose={() => setSelectedPieceSlug(null)}
+        onClose={() => setSelectedPlatformsSlug(null)}
         onSave={handleUpdatePlatforms}
       />
 

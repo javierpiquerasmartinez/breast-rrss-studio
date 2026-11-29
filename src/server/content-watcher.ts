@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -11,10 +10,7 @@ import type {
   ContentEvent,
   PieceContentEvent,
 } from '../shared/content-events.js';
-
-function computeVersion(rawContent: string): string {
-  return crypto.createHash('sha256').update(rawContent).digest('hex').slice(0, 16);
-}
+import { computeVersion } from './piece-repository.js';
 
 function formatSseFrame(event: ContentEvent): string {
   return `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
