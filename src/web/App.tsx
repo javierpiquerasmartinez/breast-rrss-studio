@@ -16,9 +16,10 @@ import { CreatePieceModal } from './components/CreatePieceModal.js';
 import { DiscardedArchive } from './components/DiscardedArchive.js';
 import { KanbanCard } from './components/KanbanCard.js';
 import { useContentEvents } from './hooks/useContentEvents.js';
+import { KnowledgeBaseView } from './components/KnowledgeBaseView.js';
 import { PieceMediaModal } from './components/MediaPanel.js';
 
-type ActiveView = 'board' | 'discarded';
+type ActiveView = 'board' | 'discarded' | 'knowledge_base';
 
 export function App() {
   const [pieces, setPieces] = useState<Piece[]>([]);
@@ -201,6 +202,7 @@ export function App() {
             type="button"
             className={`view-tab${activeView === 'board' ? ' is-active' : ''}`}
             onClick={() => setActiveView('board')}
+            aria-current={activeView === 'board' ? 'page' : undefined}
           >
             Tablero
             <span className="tab-count">{activePieces.length}</span>
@@ -209,9 +211,18 @@ export function App() {
             type="button"
             className={`view-tab${activeView === 'discarded' ? ' is-active' : ''}`}
             onClick={() => setActiveView('discarded')}
+            aria-current={activeView === 'discarded' ? 'page' : undefined}
           >
             Descartado
             <span className="tab-count">{discardedPieces.length}</span>
+          </button>
+          <button
+            type="button"
+            className={`view-tab${activeView === 'knowledge_base' ? ' is-active' : ''}`}
+            onClick={() => setActiveView('knowledge_base')}
+            aria-current={activeView === 'knowledge_base' ? 'page' : undefined}
+          >
+            Base de Conocimiento
           </button>
         </nav>
 
@@ -252,7 +263,9 @@ export function App() {
       )}
 
       <main className="board-container">
-        {isLoading ? (
+        {activeView === 'knowledge_base' ? (
+          <KnowledgeBaseView />
+        ) : isLoading ? (
           <div className="loading-state">Cargando tablero editorial…</div>
         ) : activeView === 'discarded' ? (
           <DiscardedArchive
