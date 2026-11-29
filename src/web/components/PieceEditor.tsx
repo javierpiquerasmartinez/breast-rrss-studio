@@ -540,14 +540,16 @@ export function PieceEditor({
             </button>
           </div>
 
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={isSaving}
-            onClick={() => void saveWithVersion(loadedVersion)}
-          >
-            {isSaving ? 'Guardando…' : 'Guardar cambios'}
-          </button>
+          {(mode === 'edit' || mode === 'read') && (
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={isSaving}
+              onClick={() => void saveWithVersion(loadedVersion)}
+            >
+              {isSaving ? 'Guardando…' : 'Guardar cambios'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -607,10 +609,22 @@ export function PieceEditor({
 
       {mode === 'media' ? (
         <div className="editor-card editor-embedded-panel">
+          <div className="embedded-panel-header">
+            <h2>{draft.title}</h2>
+            <span className={`piece-status-chip status-chip-${piece.status}`}>
+              {PIECE_STATUS_LABELS[piece.status]}
+            </span>
+          </div>
           <MediaPanel piece={piece} onPieceUpdated={handleMediaUpdated} />
         </div>
       ) : mode === 'platforms' ? (
         <div className="editor-card editor-embedded-panel">
+          <div className="embedded-panel-header">
+            <h2>{draft.title}</h2>
+            <span className={`piece-status-chip status-chip-${piece.status}`}>
+              {PIECE_STATUS_LABELS[piece.status]}
+            </span>
+          </div>
           <PlatformsPanel
             piece={piece}
             isSaving={isSavingPlatforms}
@@ -991,7 +1005,7 @@ export function PieceEditor({
                           <label htmlFor={`cue-desc-${cue.id}`}>Descripción visual</label>
                           <textarea
                             id={`cue-desc-${cue.id}`}
-                            rows={2}
+                            rows={3}
                             placeholder="Describe el rótulo, esquema o animación…"
                             value={cue.description}
                             onChange={(event) =>
@@ -1077,9 +1091,9 @@ export function PieceEditor({
 
                         <div className="form-field">
                           <label htmlFor={`source-title-${index}`}>Título</label>
-                          <input
+                          <textarea
                             id={`source-title-${index}`}
-                            type="text"
+                            rows={2}
                             placeholder="Ej: EUSOBI recommendations on breast screening"
                             value={source.title}
                             onChange={(event) =>
@@ -1093,8 +1107,7 @@ export function PieceEditor({
                             <label htmlFor={`source-date-${index}`}>Fecha</label>
                             <input
                               id={`source-date-${index}`}
-                              type="text"
-                              placeholder="YYYY-MM-DD"
+                              type="date"
                               value={source.date}
                               onChange={(event) =>
                                 handleUpdateSource(index, { date: event.target.value })

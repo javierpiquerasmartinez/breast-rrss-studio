@@ -226,7 +226,7 @@ export function PlatformsPanel({ piece, isSaving, onSave }: PlatformsPanelProps)
                 <input
                   id={`hashtags-${piece.slug}-${platform}`}
                   type="text"
-                  placeholder="#saludmamaria #mamografia #radiologia"
+                  placeholder="#saludmamaria #mamografia"
                   value={hashtagDrafts[platform]}
                   disabled={isSaving || isDisabled}
                   onChange={(event) => {
@@ -285,15 +285,15 @@ export function PiecePlatformsModal({
       <div className="modal-panel modal-panel-wide">
         <div className="modal-header">
           <div>
-            <div className="modal-title-row">
-              <h2 id="piece-platforms-modal-title">{piece.title}</h2>
+            <h2 id="piece-platforms-modal-title">{piece.title}</h2>
+            <div className="modal-subtitle-row">
               <span className={`piece-status-chip status-chip-${piece.status}`}>
                 {PIECE_STATUS_LABELS[piece.status]}
               </span>
+              <p className="modal-subtitle">
+                Publicación por plataforma · Instagram, TikTok y YouTube
+              </p>
             </div>
-            <p className="modal-subtitle">
-              Publicación por plataforma · Instagram, TikTok y YouTube
-            </p>
           </div>
           <button
             type="button"

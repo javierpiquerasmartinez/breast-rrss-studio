@@ -759,7 +759,27 @@ body {
 }
 
 .editor-embedded-panel {
-  padding: 20px;
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.embedded-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.embedded-panel-header h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 600;
 }
 
 .media-path-badge {
@@ -779,12 +799,18 @@ body {
 }
 
 .media-empty {
+  flex: 1;
+  min-height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-sm);
-  padding: 28px 14px;
+  padding: 24px 16px;
   text-align: center;
   font-size: 0.82rem;
   color: var(--text-muted);
+  line-height: 1.45;
 }
 
 /* View navigation tabs */
@@ -1095,7 +1121,7 @@ body {
 
 /* --- Platforms Panel & Wide Modal --- */
 .modal-panel-wide {
-  max-width: 960px;
+  max-width: 1080px;
   max-height: calc(100vh - 48px);
   overflow-y: auto;
 }
@@ -1105,6 +1131,18 @@ body {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.modal-subtitle-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.modal-subtitle-row .modal-subtitle {
+  margin: 0;
 }
 
 .piece-status-chip {
@@ -1220,8 +1258,24 @@ body {
 
 .platform-dates-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
   gap: 8px;
+}
+
+.platform-dates-row .form-field {
+  min-width: 0;
+}
+
+.platform-dates-row input[type='date'] {
+  width: 100%;
+  min-width: 0;
+  font-size: 0.82rem;
+  padding: 7px 8px;
+}
+
+.platform-card textarea {
+  resize: none;
+  min-height: 88px;
 }
 
 .form-field textarea {
