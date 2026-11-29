@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useState, type DragEvent } from 'react';
 import {
   PIECE_STATUS_LABELS,
   PRODUCTION_STATUSES,
@@ -8,6 +8,7 @@ import {
 import { createPiece, fetchPieces, updatePieceStatus } from './api.js';
 import { CreatePieceModal } from './components/CreatePieceModal.js';
 import { KanbanCard } from './components/KanbanCard.js';
+import { useContentEvents } from './hooks/useContentEvents.js';
 
 export function App() {
   const [pieces, setPieces] = useState<Piece[]>([]);
@@ -18,6 +19,16 @@ export function App() {
   const [updatingSlugs, setUpdatingSlugs] = useState<Set<string>>(new Set());
   const [draggedSlug, setDraggedSlug] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<PieceStatus | null>(null);
+
+  const loadPieces = useCallback(async () => {
+    try {
+      const loaded = await fetchPieces();
+      setPieces(loaded);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al cargar el tablero.');
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -38,6 +49,14 @@ export function App() {
       active = false;
     };
   }, []);
+
+  const handleContentEvent = useCallback(() => {
+    void loadPieces();
+  }, [loadPieces]);
+
+  const { status: liveStatus } = useContentEvents({
+    onEvent: handleContentEvent,
+  });
 
   const activePieces = pieces.filter((piece) => piece.status !== 'discarded');
 
@@ -135,6 +154,17 @@ export function App() {
         </div>
 
         <div className="topbar-actions">
+          <span
+            className={`live-indicator live-${liveStatus}`}
+            title="Sincronización automática con archivos en disco"
+          >
+            <span className="live-dot" aria-hidden="true" />
+            {liveStatus === 'connected'
+              ? 'En vivo'
+              : liveStatus === 'reconnecting'
+                ? 'Reconectando…'
+                : 'Conectando…'}
+          </span>
           <span className="piece-counter">
             {activePieces.length}{' '}
             {activePieces.length === 1 ? 'pieza activa' : 'piezas activas'}

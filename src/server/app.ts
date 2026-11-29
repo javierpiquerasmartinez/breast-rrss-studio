@@ -13,6 +13,7 @@ import {
   PieceNotFoundError,
   PieceRepository,
 } from './piece-repository.js';
+import { registerContentEvents } from './content-watcher.js';
 
 export interface BuildServerOptions {
   rootDir: string;
@@ -27,6 +28,8 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   app.get('/api/health', async () => {
     return { ok: true };
   });
+
+  await registerContentEvents(app, options.rootDir);
 
   app.get('/api/pieces', async () => {
     const pieces = await repository.listPieces();
