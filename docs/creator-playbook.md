@@ -96,7 +96,7 @@ El agente copiará el vídeo a `content/<slug>/media/raw.mov` y moverá automát
 
 > «Edita el vídeo de la pieza `<slug>` generando los gráficos animados con HyperFrames y ensamblando el proyecto de CapCut.»
 
-2. El agente ejecutará el plan visual (9:16 por defecto), renderizará los recursos `overlay` y `fullscreen` en `content/<slug>/media/graphics/`, ensamblará el proyecto editable con `capcut-kit`, vinculará el vídeo editado y pasará la **Pieza** automáticamente a **Editado**.
+2. El agente transcribirá tu vídeo bruto palabra a palabra (Whisper) para eliminar silencios y tomas repetidas, lo reencuadrará a formato vertical `9:16`, diseñará gráficos animados a medida con HyperFrames (citas con subrayado animado, diagramas SVG, *lower-thirds* con transparencia alfa) y subtítulos dinámicos palabra a palabra, aplicará zoom-in de énfasis y SFX sutiles, ensamblará el proyecto editable en CapCut (`capcut-kit`), renderizará `content/<slug>/media/edited.mp4` verificando fotogramas clave y pasará la **Pieza** automáticamente a **Editado**.
 3. Abre la **Pieza** en la app web para previsualizar el resultado (o abre el proyecto en CapCut si deseas hacer algún ajuste fino antes de publicar).
 
 ---

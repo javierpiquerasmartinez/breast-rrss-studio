@@ -433,7 +433,9 @@ describe('Video editor pipeline (Fase 3)', () => {
     expect(invocations).toHaveLength(2);
     expect(invocations[0]!.file).toBe('hyperframes-test-bin');
     expect(invocations[0]!.args).toContain('--composition');
+    expect(invocations[0]!.args[invocations[0]!.args.indexOf('--format') + 1]).toBe('mov');
     expect(invocations[0]!.args[invocations[0]!.args.indexOf('--output') + 1]).toMatch(/\.mov$/);
+    expect(invocations[1]!.args[invocations[1]!.args.indexOf('--format') + 1]).toBe('mp4');
     expect(invocations[1]!.args[invocations[1]!.args.indexOf('--output') + 1]).toMatch(/\.mp4$/);
 
     // Verify HTML spec written on disk contains cue description & metadata

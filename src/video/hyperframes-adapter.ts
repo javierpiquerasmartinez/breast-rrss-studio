@@ -185,14 +185,26 @@ export class CliHyperFramesRenderer implements HyperFramesRenderer {
 
   async renderCue(request: HyperFramesRenderRequest): Promise<HyperFramesRenderResult> {
     await fs.mkdir(request.graphicsDir, { recursive: true });
-    const html = generateHyperFramesCompositionHtml(request);
-    await fs.writeFile(request.specPath, html, 'utf-8');
+    let hasExistingSpec = false;
+    try {
+      await fs.access(request.specPath);
+      hasExistingSpec = true;
+    } catch {
+      hasExistingSpec = false;
+    }
+    if (!hasExistingSpec) {
+      const html = generateHyperFramesCompositionHtml(request);
+      await fs.writeFile(request.specPath, html, 'utf-8');
+    }
 
+    const format = request.cue.mode === 'overlay' ? 'mov' : 'mp4';
     const renderArgs = [
       'render',
       request.graphicsDir,
       '--composition',
       path.basename(request.specPath),
+      '--format',
+      format,
       '--output',
       request.outputPath,
       '--fps',
