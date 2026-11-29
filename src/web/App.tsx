@@ -24,6 +24,7 @@ import { EditorialCalendar } from './components/EditorialCalendar.js';
 import { KanbanCard } from './components/KanbanCard.js';
 import { useContentEvents } from './hooks/useContentEvents.js';
 import { KnowledgeBaseView } from './components/KnowledgeBaseView.js';
+import { PieceEditor } from './components/PieceEditor.js';
 import { PiecePlatformsModal } from './components/PlatformsPanel.js';
 import { PieceMediaModal } from './components/MediaPanel.js';
 
@@ -42,6 +43,7 @@ export function App() {
   const [updatingSlugs, setUpdatingSlugs] = useState<Set<string>>(new Set());
   const [draggedSlug, setDraggedSlug] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<PieceStatus | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [mediaPieceSlug, setMediaPieceSlug] = useState<string | null>(null);
 
   const loadPieces = useCallback(async () => {
@@ -84,7 +86,11 @@ export function App() {
     [pieces],
   );
 
-  const selectedPiece = selectedPieceSlug
+  const selectedEditorPiece = selectedSlug
+    ? pieces.find((piece) => piece.slug === selectedSlug) ?? null
+    : null;
+
+  const selectedPlatformsPiece = selectedPieceSlug
     ? pieces.find((piece) => piece.slug === selectedPieceSlug) ?? null
     : null;
 
@@ -117,6 +123,12 @@ export function App() {
   const hasActiveFilters = Boolean(
     filters.q.trim() || filters.format || filters.platform || filters.platformStatus,
   );
+
+  function handlePieceSaved(updated: Piece) {
+    setPieces((current) =>
+      current.map((item) => (item.slug === updated.slug ? updated : item)),
+    );
+  }
 
   async function handleCreatePiece(input: {
     title: string;
@@ -227,35 +239,47 @@ export function App() {
         <nav className="view-tabs" aria-label="Vistas del estudio">
           <button
             type="button"
-            className={`view-tab${activeView === 'board' ? ' is-active' : ''}`}
-            onClick={() => setActiveView('board')}
-            aria-current={activeView === 'board' ? 'page' : undefined}
+            className={`view-tab${!selectedEditorPiece && activeView === 'board' ? ' is-active' : ''}`}
+            onClick={() => {
+              setSelectedSlug(null);
+              setActiveView('board');
+            }}
+            aria-current={!selectedEditorPiece && activeView === 'board' ? 'page' : undefined}
           >
             Tablero
             <span className="tab-count">{activePieces.length}</span>
           </button>
           <button
             type="button"
-            className={`view-tab${activeView === 'calendar' ? ' is-active' : ''}`}
-            onClick={() => setActiveView('calendar')}
-            aria-current={activeView === 'calendar' ? 'page' : undefined}
+            className={`view-tab${!selectedEditorPiece && activeView === 'calendar' ? ' is-active' : ''}`}
+            onClick={() => {
+              setSelectedSlug(null);
+              setActiveView('calendar');
+            }}
+            aria-current={!selectedEditorPiece && activeView === 'calendar' ? 'page' : undefined}
           >
             Calendario Editorial
           </button>
           <button
             type="button"
-            className={`view-tab${activeView === 'discarded' ? ' is-active' : ''}`}
-            onClick={() => setActiveView('discarded')}
-            aria-current={activeView === 'discarded' ? 'page' : undefined}
+            className={`view-tab${!selectedEditorPiece && activeView === 'discarded' ? ' is-active' : ''}`}
+            onClick={() => {
+              setSelectedSlug(null);
+              setActiveView('discarded');
+            }}
+            aria-current={!selectedEditorPiece && activeView === 'discarded' ? 'page' : undefined}
           >
             Descartado
             <span className="tab-count">{discardedPieces.length}</span>
           </button>
           <button
             type="button"
-            className={`view-tab${activeView === 'knowledge_base' ? ' is-active' : ''}`}
-            onClick={() => setActiveView('knowledge_base')}
-            aria-current={activeView === 'knowledge_base' ? 'page' : undefined}
+            className={`view-tab${!selectedEditorPiece && activeView === 'knowledge_base' ? ' is-active' : ''}`}
+            onClick={() => {
+              setSelectedSlug(null);
+              setActiveView('knowledge_base');
+            }}
+            aria-current={!selectedEditorPiece && activeView === 'knowledge_base' ? 'page' : undefined}
           >
             Base de Conocimiento
           </button>
@@ -297,11 +321,17 @@ export function App() {
         </div>
       )}
 
-      <main className="board-container">
-        {activeView === 'knowledge_base' ? (
+      <main className={selectedEditorPiece ? 'editor-container' : 'board-container'}>
+        {!selectedEditorPiece && activeView === 'knowledge_base' ? (
           <KnowledgeBaseView />
         ) : isLoading ? (
           <div className="loading-state">Cargando tablero editorial…</div>
+        ) : selectedEditorPiece ? (
+          <PieceEditor
+            piece={selectedEditorPiece}
+            onClose={() => setSelectedSlug(null)}
+            onSaved={handlePieceSaved}
+          />
         ) : activeView === 'discarded' ? (
           <DiscardedArchive
             pieces={discardedPieces}
@@ -366,6 +396,7 @@ export function App() {
                             key={piece.slug}
                             piece={piece}
                             isUpdating={updatingSlugs.has(piece.slug)}
+                            onOpen={(opened) => setSelectedSlug(opened.slug)}
                             onStatusChange={handleStatusChange}
                             onOpenPiece={(slug) => setSelectedPieceSlug(slug)}
                             onOpenMedia={(target) => setMediaPieceSlug(target.slug)}
@@ -391,7 +422,7 @@ export function App() {
       />
 
       <PiecePlatformsModal
-        piece={selectedPiece}
+        piece={selectedPlatformsPiece}
         isSaving={isSavingPlatforms}
         onClose={() => setSelectedPieceSlug(null)}
         onSave={handleUpdatePlatforms}
@@ -400,11 +431,7 @@ export function App() {
       <PieceMediaModal
         piece={selectedMediaPiece}
         onClose={() => setMediaPieceSlug(null)}
-        onPieceUpdated={(updated) =>
-          setPieces((current) =>
-            current.map((item) => (item.slug === updated.slug ? updated : item)),
-          )
-        }
+        onPieceUpdated={handlePieceSaved}
       />
     </div>
   );

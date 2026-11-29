@@ -5,8 +5,19 @@ import type {
   PieceStatus,
   PlatformKey,
   PlatformsPatch,
+  UpdatePieceInput,
 } from '../shared/piece.js';
 import type { PieceListFilters } from '../shared/piece-filters.js';
+
+export class PieceConflictError extends Error {
+  readonly current: Piece;
+
+  constructor(message: string, current: Piece) {
+    super(message);
+    this.name = 'PieceConflictError';
+    this.current = current;
+  }
+}
 
 export async function fetchPieces(filters?: PieceListFilters): Promise<Piece[]> {
   const params = new URLSearchParams();
@@ -38,6 +49,15 @@ export async function fetchPieces(filters?: PieceListFilters): Promise<Piece[]> 
   return data.pieces;
 }
 
+export async function fetchPiece(slug: string): Promise<Piece> {
+  const response = await fetch(`/api/pieces/${encodeURIComponent(slug)}`);
+  const data = (await response.json()) as { piece?: Piece; error?: string };
+  if (!response.ok || !data.piece) {
+    throw new Error(data.error ?? 'No se pudo cargar la pieza.');
+  }
+  return data.piece;
+}
+
 export async function createPiece(
   input: Pick<CreatePieceInput, 'title' | 'format' | 'status'>,
 ): Promise<Piece> {
@@ -53,35 +73,39 @@ export async function createPiece(
   return data.piece;
 }
 
-export async function updatePieceStatus(slug: string, status: PieceStatus): Promise<Piece> {
+export async function updatePiece(slug: string, patch: UpdatePieceInput): Promise<Piece> {
   const response = await fetch(`/api/pieces/${encodeURIComponent(slug)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status }),
+    body: JSON.stringify(patch),
   });
-  const data = (await response.json()) as { piece?: Piece; error?: string };
+  const data = (await response.json()) as {
+    piece?: Piece;
+    error?: string;
+    code?: string;
+    current?: Piece;
+  };
+  if (response.status === 409 && data.code === 'CONFLICT' && data.current) {
+    throw new PieceConflictError(
+      data.error ?? 'La pieza fue modificada en disco mientras la editabas.',
+      data.current,
+    );
+  }
   if (!response.ok || !data.piece) {
-    throw new Error(data.error ?? 'No se pudo actualizar el estado de la pieza.');
+    throw new Error(data.error ?? 'No se pudo guardar la pieza.');
   }
   return data.piece;
+}
+
+export async function updatePieceStatus(slug: string, status: PieceStatus): Promise<Piece> {
+  return updatePiece(slug, { status });
 }
 
 export async function updatePiecePlatforms(
   slug: string,
   platforms: PlatformsPatch,
 ): Promise<Piece> {
-  const response = await fetch(`/api/pieces/${encodeURIComponent(slug)}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ platforms }),
-  });
-  const data = (await response.json()) as { piece?: Piece; error?: string };
-  if (!response.ok || !data.piece) {
-    throw new Error(
-      data.error ?? 'No se pudo guardar la publicación por plataforma.',
-    );
-  }
-  return data.piece;
+  return updatePiece(slug, { platforms });
 }
 
 export async function fetchCalendarEvents(params?: {

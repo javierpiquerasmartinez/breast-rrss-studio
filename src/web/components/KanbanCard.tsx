@@ -15,6 +15,7 @@ import {
 interface KanbanCardProps {
   piece: Piece;
   isUpdating: boolean;
+  onOpen?: (piece: Piece) => void;
   onStatusChange: (slug: string, nextStatus: PieceStatus) => void;
   onOpenPiece?: (slug: string) => void;
   onOpenMedia?: (piece: Piece) => void;
@@ -73,6 +74,7 @@ function describePlatform(platform: PlatformKey, pub: PlatformPublication): stri
 export function KanbanCard({
   piece,
   isUpdating,
+  onOpen,
   onStatusChange,
   onOpenPiece,
   onOpenMedia,
@@ -80,15 +82,17 @@ export function KanbanCard({
   onDragEnd,
 }: KanbanCardProps) {
   const sourceCount = piece.sources.length;
+  const cueCount = piece.visual_cues.length;
   const hasRawVideo = Boolean(piece.media.raw);
   const hasEditedVideo = Boolean(piece.media.edited);
 
   return (
     <article
-      className={`kanban-card${isUpdating ? ' is-updating' : ''}`}
+      className={`kanban-card${isUpdating ? ' is-updating' : ''}${onOpen ? ' is-clickable' : ''}`}
       draggable={!isUpdating}
       onDragStart={(event) => onDragStart(event, piece.slug)}
       onDragEnd={onDragEnd}
+      onClick={() => onOpen?.(piece)}
       aria-label={`Pieza: ${piece.title}`}
     >
       <div className="card-badges">
@@ -100,27 +104,22 @@ export function KanbanCard({
         )}
       </div>
 
-      {onOpenPiece ? (
-        <button
-          type="button"
-          className="card-title-button"
-          onClick={() => onOpenPiece(piece.slug)}
-        >
-          <h3 className="card-title">{piece.title}</h3>
-        </button>
-      ) : (
-        <h3 className="card-title">{piece.title}</h3>
-      )}
+      <h3 className="card-title">{piece.title}</h3>
 
       {piece.script.hook && (
         <p className="card-excerpt">{piece.script.hook}</p>
       )}
 
-      {(sourceCount > 0 || hasRawVideo || hasEditedVideo) && (
+      {(sourceCount > 0 || cueCount > 0 || hasRawVideo || hasEditedVideo) && (
         <div className="card-meta">
           {sourceCount > 0 && (
             <span className="meta-pill">
               {sourceCount === 1 ? '1 fuente científica' : `${sourceCount} fuentes científicas`}
+            </span>
+          )}
+          {cueCount > 0 && (
+            <span className="meta-pill meta-pill-cue">
+              {cueCount === 1 ? '1 ind. visual' : `${cueCount} ind. visuales`}
             </span>
           )}
           {hasRawVideo && <span className="media-pill">Vídeo bruto</span>}
@@ -128,7 +127,11 @@ export function KanbanCard({
         </div>
       )}
 
-      <div className="card-platforms" aria-label="Estado por plataforma">
+      <div
+        className="card-platforms"
+        aria-label="Estado por plataforma"
+        onClick={(event) => event.stopPropagation()}
+      >
         {PLATFORM_KEYS.map((platform) => {
           const pub = piece.platforms[platform];
           const shortDate =
@@ -167,7 +170,7 @@ export function KanbanCard({
         })}
       </div>
 
-      <div className="card-footer">
+      <div className="card-footer" onClick={(event) => event.stopPropagation()}>
         <div className="card-footer-row">
           <label className="sr-only" htmlFor={`status-${piece.slug}`}>
             Cambiar estado de {piece.title}
