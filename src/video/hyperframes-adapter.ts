@@ -160,10 +160,18 @@ export function generateHyperFramesCompositionHtml(request: HyperFramesRenderReq
 
 export class CliHyperFramesRenderer implements HyperFramesRenderer {
   private readonly command: string;
+  private readonly usePnpmExec: boolean;
   private readonly execFileFn: ExecFileFn;
 
   constructor(options: CliHyperFramesRendererOptions = {}) {
-    this.command = options.command ?? process.env['HYPERFRAMES_BIN'] ?? 'hyperframes';
+    const explicitCommand = options.command ?? process.env['HYPERFRAMES_BIN'];
+    if (explicitCommand) {
+      this.command = explicitCommand;
+      this.usePnpmExec = false;
+    } else {
+      this.command = 'pnpm';
+      this.usePnpmExec = true;
+    }
     this.execFileFn =
       options.execFileFn ??
       (async (file, args, execOpts) => {
@@ -180,24 +188,18 @@ export class CliHyperFramesRenderer implements HyperFramesRenderer {
     const html = generateHyperFramesCompositionHtml(request);
     await fs.writeFile(request.specPath, html, 'utf-8');
 
-    const args = [
+    const renderArgs = [
       'render',
-      request.specPath,
+      request.graphicsDir,
+      '--composition',
+      path.basename(request.specPath),
       '--output',
       request.outputPath,
-      '--width',
-      String(request.width),
-      '--height',
-      String(request.height),
       '--fps',
       String(request.fps),
-      '--duration',
-      String(request.cue.durationSec),
     ];
 
-    if (request.cue.mode === 'overlay') {
-      args.push('--transparent');
-    }
+    const args = this.usePnpmExec ? ['exec', 'hyperframes', ...renderArgs] : renderArgs;
 
     await this.execFileFn(this.command, args, {
       cwd: request.graphicsDir,

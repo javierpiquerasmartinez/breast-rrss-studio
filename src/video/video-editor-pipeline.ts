@@ -77,7 +77,7 @@ export async function runVideoEditPipeline(
 
   const renderedGraphics: HyperFramesRenderResult[] = [];
   for (const cue of plan.cues) {
-    const specFilename = cue.outputFilename.replace(/\.mp4$/, '.html');
+    const specFilename = cue.outputFilename.replace(/\.(mp4|mov)$/, '.html');
     const specPath = path.join(graphicsDir, specFilename);
     const outputPath = path.join(graphicsDir, cue.outputFilename);
 

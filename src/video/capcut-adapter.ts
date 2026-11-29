@@ -80,7 +80,7 @@ export class CapCutKitAssembler implements CapCutAssembler {
 
   constructor(options: CapCutKitAssemblerOptions = {}) {
     this.capcutKitDir = options.capcutKitDir ?? process.env['CAPCUT_KIT_DIR'];
-    this.command = options.command ?? process.env['CAPCUT_KIT_BIN'] ?? 'pnpm';
+    this.command = options.command ?? process.env['CAPCUT_KIT_BIN'] ?? 'uv';
     this.execFileFn =
       options.execFileFn ??
       (async (file, args, execOpts) => {
@@ -108,41 +108,81 @@ export class CapCutKitAssembler implements CapCutAssembler {
       'utf-8',
     );
 
-    const args =
-      this.command === 'pnpm'
-        ? [
-            'run',
-            'assemble',
-            '--',
-            '--manifest',
-            request.manifestPath,
-            '--project-dir',
-            request.manifest.output.projectDir,
-            '--output',
-            request.manifest.output.editedVideoPath,
-          ]
-        : [
-            '--manifest',
-            request.manifestPath,
-            '--project-dir',
-            request.manifest.output.projectDir,
-            '--output',
-            request.manifest.output.editedVideoPath,
-          ];
+    // Stage capcut-bridge.py INPUT-CONTRACT.md files under <CAPCUT_KIT_DIR>/projects/<slug>/
+    const jobDir = path.join(resolvedKitDir, 'projects', request.slug);
+    const transcriptDir = path.join(jobDir, 'transcript');
+    const assetsDir = path.join(jobDir, 'assets');
+    await fs.mkdir(transcriptDir, { recursive: true });
+    await fs.mkdir(assetsDir, { recursive: true });
 
-    await this.execFileFn(this.command, args, {
-      cwd: resolvedKitDir,
-      env: {
-        ...process.env,
-        CAPCUT_KIT_DIR: resolvedKitDir,
-      },
-    });
+    const rawFilename = path.basename(request.manifest.rawVideoPath);
+    await fs.copyFile(request.manifest.rawVideoPath, path.join(jobDir, rawFilename));
 
-    await fs.access(request.manifest.output.editedVideoPath);
+    const maxSubtitleEnd = request.manifest.subtitles.at(-1)?.endSec ?? 60;
+    const maxGraphicEnd = request.manifest.graphics.reduce(
+      (max, g) => Math.max(max, g.endSec),
+      0,
+    );
+    const estimatedEnd = Math.max(maxSubtitleEnd, maxGraphicEnd, 1);
+
+    const cutsPayload = {
+      clip: rawFilename,
+      fps: request.manifest.canvas.fps,
+      segments: [
+        {
+          clip: rawFilename,
+          start: 0,
+          end: estimatedEnd,
+          note: request.manifest.title,
+        },
+      ],
+    };
+    await fs.writeFile(
+      path.join(transcriptDir, 'cuts.json'),
+      `${JSON.stringify(cutsPayload, null, 2)}\n`,
+      'utf-8',
+    );
+
+    const graphicsEntries: Array<{ id: string; file: string; start: number }> = [];
+    for (const graphic of request.manifest.graphics) {
+      const clipFilename = path.basename(graphic.clipPath);
+      await fs.copyFile(graphic.clipPath, path.join(assetsDir, clipFilename));
+      graphicsEntries.push({
+        id: graphic.cueId,
+        file: clipFilename,
+        start: graphic.startSec,
+      });
+    }
+
+    await fs.writeFile(
+      path.join(jobDir, 'graphics-plan.json'),
+      `${JSON.stringify({ graphics: graphicsEntries }, null, 2)}\n`,
+      'utf-8',
+    );
+
+    const bridgePrefix = this.command === 'uv' ? ['run', 'capcut-bridge.py'] : [];
+    const execEnv = {
+      ...process.env,
+      CAPCUT_KIT_DIR: resolvedKitDir,
+    };
+
+    await this.execFileFn(
+      this.command,
+      [...bridgePrefix, 'replay', request.slug, '--name', request.slug],
+      { cwd: resolvedKitDir, env: execEnv },
+    );
+
+    if (graphicsEntries.length > 0) {
+      await this.execFileFn(
+        this.command,
+        [...bridgePrefix, 'graphics', request.slug, request.slug],
+        { cwd: resolvedKitDir, env: execEnv },
+      );
+    }
 
     return {
       manifestPath: request.manifestPath,
-      projectDir: request.manifest.output.projectDir,
+      projectDir: jobDir,
       editedVideoPath: request.manifest.output.editedVideoPath,
       editedVideoRelativePath: request.manifest.output.editedVideoRelativePath,
     };

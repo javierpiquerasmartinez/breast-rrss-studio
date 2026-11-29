@@ -99,7 +99,7 @@ describe('Video editor pipeline (Fase 3)', () => {
       mode: 'overlay',
       track: 'overlay_graphics',
       section: 'hook',
-      outputFilename: '01-cue-1-overlay.mp4',
+      outputFilename: '01-cue-1-overlay.mov',
     });
 
     expect(plan.fullscreenCues).toHaveLength(1);
@@ -244,7 +244,7 @@ describe('Video editor pipeline (Fase 3)', () => {
         cueId: 'cue-hook',
         mode: 'overlay',
         track: 'overlay_graphics',
-        relativeClipPath: 'media/graphics/01-cue-hook-overlay.mp4',
+        relativeClipPath: 'media/graphics/01-cue-hook-overlay.mov',
       }),
       expect.objectContaining({
         cueId: 'cue-table',
@@ -363,7 +363,7 @@ describe('Video editor pipeline (Fase 3)', () => {
     expect(result.piece.status).toBe('edited');
   });
 
-  it('CliHyperFramesRenderer writes HTML composition specs and invokes CLI with transparent flag only for overlay cues', async () => {
+  it('CliHyperFramesRenderer writes HTML composition specs and renders .mov (alpha) for overlays and .mp4 for fullscreen, and CapCutKitAssembler stages capcut-bridge.py contract', async () => {
     const slug = 'adapter-hyperframes';
     await repository.createPiece({
       slug,
@@ -406,7 +406,7 @@ describe('Video editor pipeline (Fase 3)', () => {
         invocations.push({ file, args });
         const outIdx = args.indexOf('--output');
         const outPath = args[outIdx + 1]!;
-        await fs.writeFile(outPath, Buffer.from('rendered-mp4'));
+        await fs.writeFile(outPath, Buffer.from('rendered-video'));
         return { stdout: 'ok', stderr: '' };
       },
     });
@@ -416,12 +416,9 @@ describe('Video editor pipeline (Fase 3)', () => {
     await fs.mkdir(fakeKitDir, { recursive: true });
     const capcut = new CapCutKitAssembler({
       capcutKitDir: fakeKitDir,
-      command: 'capcut-kit-cli',
+      command: 'uv',
       execFileFn: async (file, args, opts) => {
         capcutInvocations.push({ file, args, cwd: opts?.cwd });
-        const outIdx = args.indexOf('--output');
-        const outPath = args[outIdx + 1]!;
-        await fs.writeFile(outPath, Buffer.from('assembled-edited-mp4'));
         return { stdout: 'assembled', stderr: '' };
       },
     });
@@ -435,8 +432,9 @@ describe('Video editor pipeline (Fase 3)', () => {
 
     expect(invocations).toHaveLength(2);
     expect(invocations[0]!.file).toBe('hyperframes-test-bin');
-    expect(invocations[0]!.args).toContain('--transparent');
-    expect(invocations[1]!.args).not.toContain('--transparent');
+    expect(invocations[0]!.args).toContain('--composition');
+    expect(invocations[0]!.args[invocations[0]!.args.indexOf('--output') + 1]).toMatch(/\.mov$/);
+    expect(invocations[1]!.args[invocations[1]!.args.indexOf('--output') + 1]).toMatch(/\.mp4$/);
 
     // Verify HTML spec written on disk contains cue description & metadata
     const overlayHtml = await fs.readFile(result.renderedGraphics[0]!.specPath, 'utf-8');
@@ -447,11 +445,37 @@ describe('Video editor pipeline (Fase 3)', () => {
     expect(fullscreenHtml).toContain('Esquema anatómico 9:16');
     expect(fullscreenHtml).toContain('data-mode="fullscreen"');
 
-    // Verify CapCutKitAssembler ran from CAPCUT_KIT_DIR with manifest & output flags
-    expect(capcutInvocations).toHaveLength(1);
+    // Verify CapCutKitAssembler staged INPUT-CONTRACT.md files and ran replay + graphics
+    const jobDir = path.join(fakeKitDir, 'projects', slug);
+    const cuts = JSON.parse(
+      await fs.readFile(path.join(jobDir, 'transcript', 'cuts.json'), 'utf-8'),
+    );
+    expect(cuts.clip).toBe('raw.mp4');
+    expect(cuts.segments).toHaveLength(1);
+
+    const graphicsPlan = JSON.parse(
+      await fs.readFile(path.join(jobDir, 'graphics-plan.json'), 'utf-8'),
+    );
+    expect(graphicsPlan.graphics).toHaveLength(2);
+    expect(graphicsPlan.graphics[0].file).toMatch(/\.mov$/);
+
+    expect(capcutInvocations).toHaveLength(2);
     expect(capcutInvocations[0]!.cwd).toBe(path.resolve(fakeKitDir));
-    expect(capcutInvocations[0]!.args).toContain('--manifest');
-    expect(capcutInvocations[0]!.args).toContain(path.join(mediaDir, 'capcut-project.json'));
+    expect(capcutInvocations[0]!.args).toEqual([
+      'run',
+      'capcut-bridge.py',
+      'replay',
+      slug,
+      '--name',
+      slug,
+    ]);
+    expect(capcutInvocations[1]!.args).toEqual([
+      'run',
+      'capcut-bridge.py',
+      'graphics',
+      slug,
+      slug,
+    ]);
     expect(result.piece.status).toBe('edited');
   });
 

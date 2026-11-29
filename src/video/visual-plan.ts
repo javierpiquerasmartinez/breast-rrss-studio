@@ -259,7 +259,8 @@ export function buildVideoEditPlan(
 
   const cues: PlannedVisualCue[] = positioned.map((entry, idx) => {
     const orderPrefix = String(idx + 1).padStart(2, '0');
-    const outputFilename = `${orderPrefix}-${sanitizeCueId(entry.cue.id)}-${entry.cue.mode}.mp4`;
+    const ext = entry.cue.mode === 'overlay' ? 'mov' : 'mp4';
+    const outputFilename = `${orderPrefix}-${sanitizeCueId(entry.cue.id)}-${entry.cue.mode}.${ext}`;
     return {
       id: entry.cue.id,
       index: idx,

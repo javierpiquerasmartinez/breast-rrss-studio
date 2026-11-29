@@ -9,9 +9,10 @@ Transforma una **Pieza** en estado **Pendiente de editar** (`to_edit`) con víde
 
 ## Requisitos previos del entorno
 
-- `HYPERFRAMES_BIN` (opcional, por defecto `hyperframes` en `PATH`): binario CLI de HyperFrames para renderizar las composiciones HTML/CSS/JS a MP4.
-- `CAPCUT_KIT_DIR` (obligatorio para ensamblar): ruta local de tu instalación de `capcut-kit` en el Mac Mini.
-- `CAPCUT_KIT_BIN` (opcional, por defecto `pnpm`): ejecutable invocado desde `CAPCUT_KIT_DIR`.
+- `hyperframes` ya instalado como dependencia local del proyecto (invocado vía `pnpm exec hyperframes render`, o configurable mediante `HYPERFRAMES_BIN`). Renderiza overlays en `.mov` (ProRes 4444 con canal alfa) y gráficos a pantalla completa en `.mp4`.
+- `CAPCUT_KIT_DIR` (obligatorio para ensamblar): ruta local de tu instalación de `capcut-kit` (ej. `/Users/javipiqueras/git/jpdev/capcut-kit`), que usa `uv run capcut-bridge.py replay` y `graphics`.
+- `CAPCUT_KIT_BIN` (opcional, por defecto `uv`).
+- `ffmpeg` y `uv` en el `PATH` + aplicación de escritorio de CapCut instalada en macOS.
 
 ## Pasos
 
