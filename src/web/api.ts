@@ -1,4 +1,11 @@
-import type { CreatePieceInput, Piece, PieceStatus } from '../shared/piece.js';
+import type { CalendarEvent } from '../shared/calendar.js';
+import type {
+  CreatePieceInput,
+  Piece,
+  PieceStatus,
+  PlatformKey,
+  PlatformsPatch,
+} from '../shared/piece.js';
 
 export async function fetchPieces(): Promise<Piece[]> {
   const response = await fetch('/api/pieces');
@@ -9,7 +16,9 @@ export async function fetchPieces(): Promise<Piece[]> {
   return data.pieces;
 }
 
-export async function createPiece(input: Pick<CreatePieceInput, 'title' | 'format' | 'status'>): Promise<Piece> {
+export async function createPiece(
+  input: Pick<CreatePieceInput, 'title' | 'format' | 'status'>,
+): Promise<Piece> {
   const response = await fetch('/api/pieces', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -33,4 +42,40 @@ export async function updatePieceStatus(slug: string, status: PieceStatus): Prom
     throw new Error(data.error ?? 'No se pudo actualizar el estado de la pieza.');
   }
   return data.piece;
+}
+
+export async function updatePiecePlatforms(
+  slug: string,
+  platforms: PlatformsPatch,
+): Promise<Piece> {
+  const response = await fetch(`/api/pieces/${encodeURIComponent(slug)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ platforms }),
+  });
+  const data = (await response.json()) as { piece?: Piece; error?: string };
+  if (!response.ok || !data.piece) {
+    throw new Error(
+      data.error ?? 'No se pudo guardar la publicación por plataforma.',
+    );
+  }
+  return data.piece;
+}
+
+export async function fetchCalendarEvents(params?: {
+  from?: string;
+  to?: string;
+  platform?: PlatformKey;
+}): Promise<CalendarEvent[]> {
+  const search = new URLSearchParams();
+  if (params?.from) search.set('from', params.from);
+  if (params?.to) search.set('to', params.to);
+  if (params?.platform) search.set('platform', params.platform);
+  const query = search.toString();
+  const response = await fetch(`/api/calendar${query ? `?${query}` : ''}`);
+  if (!response.ok) {
+    throw new Error('No se pudo cargar el Calendario Editorial.');
+  }
+  const data = (await response.json()) as { events: CalendarEvent[] };
+  return data.events;
 }

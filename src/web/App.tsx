@@ -4,17 +4,30 @@ import {
   PRODUCTION_STATUSES,
   type Piece,
   type PieceStatus,
+  type PlatformsPatch,
 } from '../shared/piece.js';
-import { createPiece, fetchPieces, updatePieceStatus } from './api.js';
+import {
+  createPiece,
+  fetchPieces,
+  updatePiecePlatforms,
+  updatePieceStatus,
+} from './api.js';
 import { CreatePieceModal } from './components/CreatePieceModal.js';
+import { EditorialCalendar } from './components/EditorialCalendar.js';
 import { KanbanCard } from './components/KanbanCard.js';
+import { PiecePlatformsModal } from './components/PlatformsPanel.js';
+
+type ActiveView = 'board' | 'calendar';
 
 export function App() {
   const [pieces, setPieces] = useState<Piece[]>([]);
+  const [activeView, setActiveView] = useState<ActiveView>('board');
+  const [selectedPieceSlug, setSelectedPieceSlug] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [isSavingPlatforms, setIsSavingPlatforms] = useState(false);
   const [updatingSlugs, setUpdatingSlugs] = useState<Set<string>>(new Set());
   const [draggedSlug, setDraggedSlug] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<PieceStatus | null>(null);
@@ -40,6 +53,9 @@ export function App() {
   }, []);
 
   const activePieces = pieces.filter((piece) => piece.status !== 'discarded');
+  const selectedPiece = selectedPieceSlug
+    ? pieces.find((piece) => piece.slug === selectedPieceSlug) ?? null
+    : null;
 
   async function handleCreatePiece(input: {
     title: string;
@@ -90,6 +106,19 @@ export function App() {
     }
   }
 
+  async function handleUpdatePlatforms(slug: string, platforms: PlatformsPatch) {
+    setIsSavingPlatforms(true);
+    try {
+      const updated = await updatePiecePlatforms(slug, platforms);
+      setPieces((current) =>
+        current.map((item) => (item.slug === slug ? updated : item)),
+      );
+      setError(null);
+    } finally {
+      setIsSavingPlatforms(false);
+    }
+  }
+
   function handleDragStart(event: DragEvent<HTMLElement>, slug: string) {
     setDraggedSlug(slug);
     event.dataTransfer.setData('text/plain', slug);
@@ -134,6 +163,23 @@ export function App() {
           </div>
         </div>
 
+        <nav className="topbar-nav" aria-label="Vistas principales">
+          <button
+            type="button"
+            className={`nav-tab${activeView === 'board' ? ' is-active' : ''}`}
+            onClick={() => setActiveView('board')}
+          >
+            Tablero Kanban
+          </button>
+          <button
+            type="button"
+            className={`nav-tab${activeView === 'calendar' ? ' is-active' : ''}`}
+            onClick={() => setActiveView('calendar')}
+          >
+            Calendario Editorial
+          </button>
+        </nav>
+
         <div className="topbar-actions">
           <span className="piece-counter">
             {activePieces.length}{' '}
@@ -166,6 +212,12 @@ export function App() {
       <main className="board-container">
         {isLoading ? (
           <div className="loading-state">Cargando tablero editorial…</div>
+        ) : activeView === 'calendar' ? (
+          <EditorialCalendar
+            pieces={activePieces}
+            onOpenPiece={(slug) => setSelectedPieceSlug(slug)}
+            onUpdatePlatforms={handleUpdatePlatforms}
+          />
         ) : (
           <section className="kanban-board" aria-label="Tablero Kanban de piezas">
             {PRODUCTION_STATUSES.map((status) => {
@@ -206,6 +258,7 @@ export function App() {
                           piece={piece}
                           isUpdating={updatingSlugs.has(piece.slug)}
                           onStatusChange={handleStatusChange}
+                          onOpenPiece={(slug) => setSelectedPieceSlug(slug)}
                           onDragStart={handleDragStart}
                           onDragEnd={handleDragEnd}
                         />
@@ -224,6 +277,13 @@ export function App() {
         isSubmitting={isCreating}
         onClose={() => setIsCreateOpen(false)}
         onSubmit={handleCreatePiece}
+      />
+
+      <PiecePlatformsModal
+        piece={selectedPiece}
+        isSaving={isSavingPlatforms}
+        onClose={() => setSelectedPieceSlug(null)}
+        onSave={handleUpdatePlatforms}
       />
     </div>
   );
