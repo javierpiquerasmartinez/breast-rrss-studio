@@ -58,19 +58,23 @@ Genera `/tmp/<slug>-work/raw-9x16-graded.mp4` preservando intacto `media/raw.*`:
 - Vídeo: `crop=ih*9/16:ih,scale=1080:1920:flags=lanczos`, ligero etalonaje editorial cálido (`eq`, `colorbalance`, `unsharp`, `vignette`), `yuv420p`, `30 fps`.
 - Voz: `highpass=f=85`, EQ limpia (`-1.5 dB @ 220 Hz`, `+2.5 dB @ 3.2 kHz`), `acompressor` suave y `loudnorm=I=-14:TP=-1.5:LRA=9`.
 
-### 4. Gráficos y subtítulos con `hyperframes-registry` + SFX reales con `media-use`
+### 4. Gráficos y subtítulos con `hyperframes-registry` + SFX/BGM con `media-use`
 
-1. Busca e instala componentes reales del catálogo de HyperFrames en `/tmp/<slug>-work/hf-reg` (`pnpm exec hyperframes catalog --query "..." --json` y `pnpm exec hyperframes add <item> --dir ...`), como mínimo:
+1. **Regla de densidad visual (ritmo Reel, `presets/tiktok-raw-style.md`):** no dejar tramos de más de **8–10 segundos** solo hablando a cámara sin estímulo visual. Además de las **Indicaciones Visuales** del guion, añade beats editoriales ligeros (badge de gancho en `0–5 s`, pasos/checklist en enumeraciones, tarjeta de CTA en los últimos `5 s`).
+2. Busca e instala componentes reales del catálogo de HyperFrames en `/tmp/<slug>-work/hf-reg` (`pnpm exec hyperframes catalog --query "..." --json` y `pnpm exec hyperframes add <item> --dir ...`), como mínimo:
+   - `editorial-flash-overlay` (barridos cálidos de luz en entrada de gancho y transiciones a pantalla completa).
+   - `mk-specs-list` (listas y checklists animados con barrido de línea para pasos o enumeraciones de pruebas).
    - `inline-highlight` (subrayado de rotulador animado para citas científicas).
    - `lt-clean-bar` (*lower-third* con barrido `clip-path` y barra lateral animada).
    - `caption-editorial-emphasis` (subtítulos editoriales con contraste tipográfico sans + serif cursiva en palabras clave).
-2. Resuelve SFX reales con `media-use` (nunca sintetizar pitidos):
+3. Resuelve SFX reales y música de fondo con `media-use` (requiere `hyperframes auth login` y `heygen` CLI para catálogo BGM; si falta `heygen` CLI, añade una cama ambiental mínima muy suave a `-26 dB` bajo la voz):
    ```bash
+   pnpm exec hyperframes media-use resolve --type bgm --intent "calm modern medical documentary soft minimal ambient piano" --project /tmp/<slug>-work/hf-reg
    pnpm exec hyperframes media-use resolve --type sfx --intent "soft airy whoosh transition" --project /tmp/<slug>-work/hf-reg
    pnpm exec hyperframes media-use resolve --type sfx --intent "subtle ui pop click" --project /tmp/<slug>-work/hf-reg
    pnpm exec hyperframes media-use resolve --type sfx --intent "marker pen highlight paper" --project /tmp/<slug>-work/hf-reg
    ```
-3. Adapta los componentes instalados al contenido clínico de la **Pieza** en `content/<slug>/media/graphics/` y renderiza:
+4. Adapta los componentes instalados al contenido clínico de la **Pieza** en `content/<slug>/media/graphics/` y renderiza:
    - Todos los `overlay` y `captions-overlay.html` con **`--format mov`** (ProRes 4444 con canal alfa real `yuva444p12le`, verificado con `ffprobe`).
    - Todos los `fullscreen` con **`--format mp4`**.
 
