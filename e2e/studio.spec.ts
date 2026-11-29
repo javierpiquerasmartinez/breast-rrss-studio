@@ -101,7 +101,7 @@ test.describe('Breast RRSS Studio — E2E', () => {
     studio,
   }) => {
     await page.goto(studio.baseUrl);
-    await expect(page.getByRole('heading', { name: 'Breast RRSS Studio' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dra. Tania Valverde' })).toBeVisible();
 
     await page.getByRole('button', { name: '+ Nueva pieza' }).click();
 

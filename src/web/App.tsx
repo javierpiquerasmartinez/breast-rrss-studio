@@ -232,13 +232,18 @@ export function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            BR
-          </span>
+          <img
+            src="/favicon.svg"
+            alt=""
+            className="brand-logo"
+            width={40}
+            height={40}
+            aria-hidden="true"
+          />
           <div>
-            <h1>Breast RRSS Studio</h1>
+            <h1>Dra. Tania Valverde</h1>
             <p className="brand-subtitle">
-              Espacio editorial local-first · Radiología mamaria
+              Estudio editorial · Radiología mamaria
             </p>
           </div>
         </div>

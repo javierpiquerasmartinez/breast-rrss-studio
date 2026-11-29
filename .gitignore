@@ -7,3 +7,4 @@ content/*/media/
 .env.local
 playwright-report/
 test-results/
+.pnpm-store/
