@@ -1,29 +1,42 @@
-import { useEffect, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import {
   PIECE_STATUS_LABELS,
   PRODUCTION_STATUSES,
   type Piece,
   type PieceStatus,
 } from '../shared/piece.js';
+import { filterPieces } from '../shared/piece-filters.js';
 import { createPiece, fetchPieces, updatePieceStatus } from './api.js';
+import {
+  BoardFilters,
+  EMPTY_BOARD_FILTERS,
+  type BoardFilterState,
+} from './components/BoardFilters.js';
 import { CreatePieceModal } from './components/CreatePieceModal.js';
+import { DiscardedArchive } from './components/DiscardedArchive.js';
 import { KanbanCard } from './components/KanbanCard.js';
 import { PieceEditor } from './components/PieceEditor.js';
+import { PieceMediaModal } from './components/MediaPanel.js';
+
+type ActiveView = 'board' | 'discarded';
 
 export function App() {
   const [pieces, setPieces] = useState<Piece[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activeView, setActiveView] = useState<ActiveView>('board');
+  const [filters, setFilters] = useState<BoardFilterState>(EMPTY_BOARD_FILTERS);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [updatingSlugs, setUpdatingSlugs] = useState<Set<string>>(new Set());
   const [draggedSlug, setDraggedSlug] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<PieceStatus | null>(null);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [mediaPieceSlug, setMediaPieceSlug] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    fetchPieces()
+    fetchPieces({ includeDiscarded: true })
       .then((loaded) => {
         if (!active) return;
         setPieces(loaded);
@@ -41,10 +54,42 @@ export function App() {
     };
   }, []);
 
-  const activePieces = pieces.filter((piece) => piece.status !== 'discarded');
+  const activePieces = useMemo(
+    () => pieces.filter((piece) => piece.status !== 'discarded'),
+    [pieces],
+  );
+
+  const discardedPieces = useMemo(
+    () => pieces.filter((piece) => piece.status === 'discarded'),
+    [pieces],
+  );
+
   const selectedPiece = selectedSlug
     ? pieces.find((piece) => piece.slug === selectedSlug) ?? null
     : null;
+
+  const selectedMediaPiece =
+    mediaPieceSlug ? pieces.find((piece) => piece.slug === mediaPieceSlug) ?? null : null;
+
+  const availableFormats = useMemo(
+    () => Array.from(new Set(activePieces.map((piece) => piece.format))),
+    [activePieces],
+  );
+
+  const filteredActivePieces = useMemo(
+    () =>
+      filterPieces(activePieces, {
+        q: filters.q || undefined,
+        format: filters.format || undefined,
+        platform: filters.platform || undefined,
+        platformStatus: filters.platformStatus || undefined,
+      }),
+    [activePieces, filters],
+  );
+
+  const hasActiveFilters = Boolean(
+    filters.q.trim() || filters.format || filters.platform || filters.platformStatus,
+  );
 
   function handlePieceSaved(updated: Piece) {
     setPieces((current) =>
@@ -145,11 +190,32 @@ export function App() {
           </div>
         </div>
 
+        <nav className="view-tabs" aria-label="Vistas del estudio">
+          <button
+            type="button"
+            className={`view-tab${!selectedPiece && activeView === 'board' ? ' is-active' : ''}`}
+            onClick={() => {
+              setSelectedSlug(null);
+              setActiveView('board');
+            }}
+          >
+            Tablero
+            <span className="tab-count">{activePieces.length}</span>
+          </button>
+          <button
+            type="button"
+            className={`view-tab${!selectedPiece && activeView === 'discarded' ? ' is-active' : ''}`}
+            onClick={() => {
+              setSelectedSlug(null);
+              setActiveView('discarded');
+            }}
+          >
+            Descartado
+            <span className="tab-count">{discardedPieces.length}</span>
+          </button>
+        </nav>
+
         <div className="topbar-actions">
-          <span className="piece-counter">
-            {activePieces.length}{' '}
-            {activePieces.length === 1 ? 'pieza activa' : 'piezas activas'}
-          </span>
           <button
             type="button"
             className="btn-primary"
@@ -183,57 +249,78 @@ export function App() {
             onClose={() => setSelectedSlug(null)}
             onSaved={handlePieceSaved}
           />
+        ) : activeView === 'discarded' ? (
+          <DiscardedArchive
+            pieces={discardedPieces}
+            updatingSlugs={updatingSlugs}
+            onRestore={(slug, targetStatus) => void handleStatusChange(slug, targetStatus)}
+            onBackToBoard={() => setActiveView('board')}
+          />
         ) : (
-          <section className="kanban-board" aria-label="Tablero Kanban de piezas">
-            {PRODUCTION_STATUSES.map((status) => {
-              const columnPieces = activePieces.filter(
-                (piece) => piece.status === status,
-              );
-              const isDropTarget = dragOverStatus === status;
+          <>
+            <BoardFilters
+              filters={filters}
+              availableFormats={availableFormats}
+              totalCount={activePieces.length}
+              filteredCount={filteredActivePieces.length}
+              onChange={setFilters}
+              onReset={() => setFilters(EMPTY_BOARD_FILTERS)}
+            />
 
-              return (
-                <div
-                  key={status}
-                  className={`kanban-column status-${status}${isDropTarget ? ' is-drop-target' : ''}`}
-                  onDragOver={(event) => handleColumnDragOver(event, status)}
-                  onDragLeave={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                      setDragOverStatus((current) => (current === status ? null : current));
-                    }
-                  }}
-                  onDrop={(event) => handleColumnDrop(event, status)}
-                >
-                  <div className="column-header">
-                    <div className="column-title-group">
-                      <span className={`status-dot dot-${status}`} aria-hidden="true" />
-                      <h2>{PIECE_STATUS_LABELS[status]}</h2>
-                    </div>
-                    <span className="column-count">{columnPieces.length}</span>
-                  </div>
+            <section className="kanban-board" aria-label="Tablero Kanban de piezas">
+              {PRODUCTION_STATUSES.map((status) => {
+                const columnPieces = filteredActivePieces.filter(
+                  (piece) => piece.status === status,
+                );
+                const isDropTarget = dragOverStatus === status;
 
-                  <div className="column-cards">
-                    {columnPieces.length === 0 ? (
-                      <div className="column-empty">
-                        Arrastra una pieza aquí
+                return (
+                  <div
+                    key={status}
+                    className={`kanban-column status-${status}${isDropTarget ? ' is-drop-target' : ''}`}
+                    onDragOver={(event) => handleColumnDragOver(event, status)}
+                    onDragLeave={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                        setDragOverStatus((current) => (current === status ? null : current));
+                      }
+                    }}
+                    onDrop={(event) => handleColumnDrop(event, status)}
+                  >
+                    <div className="column-header">
+                      <div className="column-title-group">
+                        <span className={`status-dot dot-${status}`} aria-hidden="true" />
+                        <h2>{PIECE_STATUS_LABELS[status]}</h2>
                       </div>
-                    ) : (
-                      columnPieces.map((piece) => (
-                        <KanbanCard
-                          key={piece.slug}
-                          piece={piece}
-                          isUpdating={updatingSlugs.has(piece.slug)}
-                          onOpen={(opened) => setSelectedSlug(opened.slug)}
-                          onStatusChange={handleStatusChange}
-                          onDragStart={handleDragStart}
-                          onDragEnd={handleDragEnd}
-                        />
-                      ))
-                    )}
+                      <span className="column-count">{columnPieces.length}</span>
+                    </div>
+
+                    <div className="column-cards">
+                      {columnPieces.length === 0 ? (
+                        <div className="column-empty">
+                          {hasActiveFilters
+                            ? 'Sin coincidencias con los filtros'
+                            : 'Arrastra una pieza aquí'}
+                        </div>
+                      ) : (
+                        columnPieces.map((piece) => (
+                          <KanbanCard
+                            key={piece.slug}
+                            piece={piece}
+                            isUpdating={updatingSlugs.has(piece.slug)}
+                            onOpen={(opened) => setSelectedSlug(opened.slug)}
+                            onStatusChange={handleStatusChange}
+                            onOpenMedia={(target) => setMediaPieceSlug(target.slug)}
+                            onDragStart={handleDragStart}
+                            onDragEnd={handleDragEnd}
+                          />
+                        ))
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </section>
+                );
+              })}
+            </section>
+          </>
         )}
       </main>
 
@@ -242,6 +329,12 @@ export function App() {
         isSubmitting={isCreating}
         onClose={() => setIsCreateOpen(false)}
         onSubmit={handleCreatePiece}
+      />
+
+      <PieceMediaModal
+        piece={selectedMediaPiece}
+        onClose={() => setMediaPieceSlug(null)}
+        onPieceUpdated={handlePieceSaved}
       />
     </div>
   );
