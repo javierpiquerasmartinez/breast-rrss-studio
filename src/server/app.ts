@@ -10,6 +10,7 @@ import {
 } from '../shared/piece.js';
 import {
   PieceAlreadyExistsError,
+  PieceConflictError,
   PieceNotFoundError,
   PieceRepository,
 } from './piece-repository.js';
@@ -82,6 +83,13 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
       }
       if (error instanceof PieceNotFoundError) {
         return reply.status(404).send({ error: error.message });
+      }
+      if (error instanceof PieceConflictError) {
+        return reply.status(409).send({
+          error: error.message,
+          code: 'CONFLICT',
+          current: error.current,
+        });
       }
       throw error;
     }

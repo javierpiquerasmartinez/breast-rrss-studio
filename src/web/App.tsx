@@ -8,6 +8,7 @@ import {
 import { createPiece, fetchPieces, updatePieceStatus } from './api.js';
 import { CreatePieceModal } from './components/CreatePieceModal.js';
 import { KanbanCard } from './components/KanbanCard.js';
+import { PieceEditor } from './components/PieceEditor.js';
 
 export function App() {
   const [pieces, setPieces] = useState<Piece[]>([]);
@@ -18,6 +19,7 @@ export function App() {
   const [updatingSlugs, setUpdatingSlugs] = useState<Set<string>>(new Set());
   const [draggedSlug, setDraggedSlug] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<PieceStatus | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -40,6 +42,15 @@ export function App() {
   }, []);
 
   const activePieces = pieces.filter((piece) => piece.status !== 'discarded');
+  const selectedPiece = selectedSlug
+    ? pieces.find((piece) => piece.slug === selectedSlug) ?? null
+    : null;
+
+  function handlePieceSaved(updated: Piece) {
+    setPieces((current) =>
+      current.map((item) => (item.slug === updated.slug ? updated : item)),
+    );
+  }
 
   async function handleCreatePiece(input: {
     title: string;
@@ -163,9 +174,15 @@ export function App() {
         </div>
       )}
 
-      <main className="board-container">
+      <main className={selectedPiece ? 'editor-container' : 'board-container'}>
         {isLoading ? (
           <div className="loading-state">Cargando tablero editorial…</div>
+        ) : selectedPiece ? (
+          <PieceEditor
+            piece={selectedPiece}
+            onClose={() => setSelectedSlug(null)}
+            onSaved={handlePieceSaved}
+          />
         ) : (
           <section className="kanban-board" aria-label="Tablero Kanban de piezas">
             {PRODUCTION_STATUSES.map((status) => {
@@ -205,6 +222,7 @@ export function App() {
                           key={piece.slug}
                           piece={piece}
                           isUpdating={updatingSlugs.has(piece.slug)}
+                          onOpen={(opened) => setSelectedSlug(opened.slug)}
                           onStatusChange={handleStatusChange}
                           onDragStart={handleDragStart}
                           onDragEnd={handleDragEnd}

@@ -24,6 +24,18 @@ export class PieceAlreadyExistsError extends Error {
   }
 }
 
+export class PieceConflictError extends Error {
+  readonly current: Piece;
+
+  constructor(slug: string, current: Piece) {
+    super(
+      `La pieza "${slug}" fue modificada en disco desde que se cargó. Recarga o sobrescribe explícitamente.`,
+    );
+    this.name = 'PieceConflictError';
+    this.current = current;
+  }
+}
+
 function computeVersion(rawContent: string): string {
   return crypto.createHash('sha256').update(rawContent).digest('hex').slice(0, 16);
 }
@@ -170,6 +182,10 @@ export class PieceRepository {
     const existing = await this.getPiece(slug);
     if (!existing) {
       throw new PieceNotFoundError(slug);
+    }
+
+    if (patch.version !== undefined && existing.version !== patch.version) {
+      throw new PieceConflictError(slug, existing);
     }
 
     const updated: Piece = {

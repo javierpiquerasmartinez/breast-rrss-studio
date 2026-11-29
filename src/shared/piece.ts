@@ -59,11 +59,20 @@ export const ScientificSourceSchema = z.object({
 });
 export type ScientificSource = z.infer<typeof ScientificSourceSchema>;
 
+export const VisualCueModeSchema = z.enum(['overlay', 'fullscreen']);
+export type VisualCueMode = z.infer<typeof VisualCueModeSchema>;
+
+export const VISUAL_CUE_MODE_LABELS: Record<VisualCueMode, string> = {
+  overlay: 'Superpuesto sobre cámara',
+  fullscreen: 'Pantalla completa',
+};
+
 export const VisualCueSchema = z.object({
   id: z.string().min(1),
   anchor: z.string().min(1),
-  mode: z.enum(['overlay', 'fullscreen']),
+  mode: VisualCueModeSchema,
   description: z.string().min(1),
+  approved: z.boolean().default(false),
 });
 export type VisualCue = z.infer<typeof VisualCueSchema>;
 

@@ -10,6 +10,7 @@ import {
 interface KanbanCardProps {
   piece: Piece;
   isUpdating: boolean;
+  onOpen?: (piece: Piece) => void;
   onStatusChange: (slug: string, nextStatus: PieceStatus) => void;
   onDragStart: (event: DragEvent<HTMLElement>, slug: string) => void;
   onDragEnd: () => void;
@@ -23,18 +24,21 @@ function getFormatLabel(format: string): string {
 export function KanbanCard({
   piece,
   isUpdating,
+  onOpen,
   onStatusChange,
   onDragStart,
   onDragEnd,
 }: KanbanCardProps) {
   const sourceCount = piece.sources.length;
+  const cueCount = piece.visual_cues.length;
 
   return (
     <article
-      className={`kanban-card${isUpdating ? ' is-updating' : ''}`}
+      className={`kanban-card${isUpdating ? ' is-updating' : ''}${onOpen ? ' is-clickable' : ''}`}
       draggable={!isUpdating}
       onDragStart={(event) => onDragStart(event, piece.slug)}
       onDragEnd={onDragEnd}
+      onClick={() => onOpen?.(piece)}
       aria-label={`Pieza: ${piece.title}`}
     >
       <div className="card-badges">
@@ -52,15 +56,22 @@ export function KanbanCard({
         <p className="card-excerpt">{piece.script.hook}</p>
       )}
 
-      {sourceCount > 0 && (
+      {(sourceCount > 0 || cueCount > 0) && (
         <div className="card-meta">
-          <span className="meta-pill">
-            {sourceCount === 1 ? '1 fuente científica' : `${sourceCount} fuentes científicas`}
-          </span>
+          {sourceCount > 0 && (
+            <span className="meta-pill">
+              {sourceCount === 1 ? '1 fuente científica' : `${sourceCount} fuentes científicas`}
+            </span>
+          )}
+          {cueCount > 0 && (
+            <span className="meta-pill meta-pill-cue">
+              {cueCount === 1 ? '1 ind. visual' : `${cueCount} ind. visuales`}
+            </span>
+          )}
         </div>
       )}
 
-      <div className="card-footer">
+      <div className="card-footer" onClick={(event) => event.stopPropagation()}>
         <label className="sr-only" htmlFor={`status-${piece.slug}`}>
           Cambiar estado de {piece.title}
         </label>
