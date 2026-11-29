@@ -1,11 +1,128 @@
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { promisify } from 'node:util';
 import type { FastifyInstance } from 'fastify';
 import { SlugSchema } from '../shared/piece.js';
 import type { PieceRepository } from './piece-repository.js';
+
+const execFileAsync = promisify(execFile);
+const BROWSER_SAFE_VIDEO_CODECS = new Set(['h264', 'vp8', 'vp9', 'av1']);
+const PROXY_CANDIDATE_EXTENSIONS = new Set(['.mov', '.mkv', '.m4v']);
+const inFlightPreviews = new Map<string, Promise<string | null>>();
+
+function getPreviewProxyPath(sourcePath: string): string {
+  const parsed = path.parse(sourcePath);
+  return path.join(parsed.dir, `${parsed.name}.preview.mp4`);
+}
+
+async function needsBrowserPreview(sourcePath: string): Promise<boolean> {
+  const ext = path.extname(sourcePath).toLowerCase();
+  if (!PROXY_CANDIDATE_EXTENSIONS.has(ext)) {
+    return false;
+  }
+  try {
+    const { stdout } = await execFileAsync('ffprobe', [
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-show_entries',
+      'stream=codec_name,pix_fmt',
+      '-of',
+      'json',
+      sourcePath,
+    ]);
+    const parsed = JSON.parse(stdout) as {
+      streams?: Array<{ codec_name?: string; pix_fmt?: string }>;
+    };
+    const stream = parsed.streams?.[0];
+    if (!stream?.codec_name) {
+      return false;
+    }
+    const isSafeCodec = BROWSER_SAFE_VIDEO_CODECS.has(stream.codec_name.toLowerCase());
+    const is8Bit420 = !stream.pix_fmt || stream.pix_fmt === 'yuv420p';
+    return !(isSafeCodec && is8Bit420);
+  } catch {
+    return false;
+  }
+}
+
+async function ensureBrowserPlayableVideo(
+  sourcePath: string,
+  sourceStat: fs.Stats,
+): Promise<{ filePath: string; stat: fs.Stats }> {
+  const ext = path.extname(sourcePath).toLowerCase();
+  if (!PROXY_CANDIDATE_EXTENSIONS.has(ext)) {
+    return { filePath: sourcePath, stat: sourceStat };
+  }
+
+  const previewPath = getPreviewProxyPath(sourcePath);
+  try {
+    const previewStat = await fsp.stat(previewPath);
+    if (previewStat.isFile() && previewStat.size > 0 && previewStat.mtimeMs >= sourceStat.mtimeMs) {
+      return { filePath: previewPath, stat: previewStat };
+    }
+  } catch {
+    // Preview does not exist yet
+  }
+
+  let job = inFlightPreviews.get(sourcePath);
+  if (!job) {
+    job = (async () => {
+      const shouldTranscode = await needsBrowserPreview(sourcePath);
+      if (!shouldTranscode) {
+        return null;
+      }
+      const tmpPath = `${previewPath}.tmp.mp4`;
+      try {
+        await execFileAsync('ffmpeg', [
+          '-y',
+          '-i',
+          sourcePath,
+          '-c:v',
+          'libx264',
+          '-pix_fmt',
+          'yuv420p',
+          '-preset',
+          'veryfast',
+          '-crf',
+          '23',
+          '-c:a',
+          'aac',
+          '-movflags',
+          '+faststart',
+          tmpPath,
+        ]);
+        await fsp.rename(tmpPath, previewPath);
+        return previewPath;
+      } catch {
+        await fsp.rm(tmpPath, { force: true }).catch(() => undefined);
+        return null;
+      }
+    })().finally(() => {
+      inFlightPreviews.delete(sourcePath);
+    });
+    inFlightPreviews.set(sourcePath, job);
+  }
+
+  const generatedPath = await job;
+  if (generatedPath) {
+    try {
+      const previewStat = await fsp.stat(generatedPath);
+      if (previewStat.isFile() && previewStat.size > 0) {
+        return { filePath: generatedPath, stat: previewStat };
+      }
+    } catch {
+      // Fallback to source
+    }
+  }
+
+  return { filePath: sourcePath, stat: sourceStat };
+}
 
 const CONTENT_TYPE_TO_EXT: Record<string, string> = {
   'video/mp4': '.mp4',
@@ -224,8 +341,10 @@ export async function registerMediaRoutes(
           return reply.status(404).send({ error: 'Archivo de vídeo no encontrado en disco' });
         }
 
-        const fileSize = stat.size;
-        const ext = path.extname(resolvedPath).toLowerCase();
+        const playable = await ensureBrowserPlayableVideo(resolvedPath, stat);
+        const servePath = playable.filePath;
+        const fileSize = playable.stat.size;
+        const ext = path.extname(servePath).toLowerCase();
         const contentType = EXT_TO_CONTENT_TYPE[ext] ?? 'application/octet-stream';
         const rangeHeader = request.headers.range;
 
@@ -248,7 +367,7 @@ export async function registerMediaRoutes(
             .header('Content-Range', `bytes ${start}-${end}/${fileSize}`)
             .header('Content-Length', chunkSize)
             .type(contentType)
-            .send(fs.createReadStream(resolvedPath, { start, end }));
+            .send(fs.createReadStream(servePath, { start, end }));
         }
 
         return reply
@@ -256,7 +375,7 @@ export async function registerMediaRoutes(
           .header('Accept-Ranges', 'bytes')
           .header('Content-Length', fileSize)
           .type(contentType)
-          .send(fs.createReadStream(resolvedPath));
+          .send(fs.createReadStream(servePath));
       },
     );
 
@@ -290,6 +409,7 @@ export async function registerMediaRoutes(
         }
 
         await fsp.rm(resolvedPath, { force: true });
+        await fsp.rm(getPreviewProxyPath(resolvedPath), { force: true });
 
         const updated = await repository.updatePiece(slug, {
           media: kind === 'raw' ? { raw: null } : { edited: null },
