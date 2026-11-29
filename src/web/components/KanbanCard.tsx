@@ -98,6 +98,16 @@ export function KanbanCard({
               Vídeo
             </button>
           )}
+          <button
+            type="button"
+            className="discard-button"
+            disabled={isUpdating}
+            title="Mover pieza a Descartado"
+            aria-label={`Descartar ${piece.title}`}
+            onClick={() => onStatusChange(piece.slug, 'discarded')}
+          >
+            Descartar
+          </button>
         </div>
       </div>
     </article>
