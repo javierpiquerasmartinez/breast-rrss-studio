@@ -67,6 +67,15 @@ export const VisualCueSchema = z.object({
 });
 export type VisualCue = z.infer<typeof VisualCueSchema>;
 
+export const PLATFORM_KEYS = ['instagram', 'tiktok', 'youtube'] as const;
+export type PlatformKey = (typeof PLATFORM_KEYS)[number];
+
+export const PLATFORM_LABELS: Record<PlatformKey, string> = {
+  instagram: 'Instagram',
+  tiktok: 'TikTok',
+  youtube: 'YouTube',
+};
+
 export const PlatformPublicationSchema = z.object({
   status: PlatformStatusSchema.default('pending'),
   scheduled_at: z.string().nullable().default(null),
@@ -75,6 +84,22 @@ export const PlatformPublicationSchema = z.object({
   hashtags: z.array(z.string()).default([]),
 });
 export type PlatformPublication = z.infer<typeof PlatformPublicationSchema>;
+
+export const PlatformPublicationPatchSchema = z.object({
+  status: PlatformStatusSchema.optional(),
+  scheduled_at: z.string().nullable().optional(),
+  published_at: z.string().nullable().optional(),
+  copy: z.string().optional(),
+  hashtags: z.array(z.string()).optional(),
+});
+export type PlatformPublicationPatch = z.infer<typeof PlatformPublicationPatchSchema>;
+
+export const PlatformsPatchSchema = z.object({
+  instagram: PlatformPublicationPatchSchema.optional(),
+  tiktok: PlatformPublicationPatchSchema.optional(),
+  youtube: PlatformPublicationPatchSchema.optional(),
+});
+export type PlatformsPatch = z.infer<typeof PlatformsPatchSchema>;
 
 const defaultPlatformPublication = (): PlatformPublication => ({
   status: 'pending',
@@ -168,7 +193,7 @@ export const UpdatePieceInputSchema = z.object({
   style_example: z.boolean().optional(),
   sources: z.array(ScientificSourceSchema).optional(),
   visual_cues: z.array(VisualCueSchema).optional(),
-  platforms: PlatformsSchema.partial().optional(),
+  platforms: PlatformsPatchSchema.optional(),
   media: MediaPathsSchema.partial().optional(),
   script: ScriptSectionsSchema.partial().optional(),
   version: z.string().optional(),

@@ -2,11 +2,16 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
+  PLATFORM_KEYS,
   parsePieceMarkdown,
   serializePieceMarkdown,
   slugifyTitle,
   type CreatePieceInput,
   type Piece,
+  type PieceStatus,
+  type PlatformPublication,
+  type PlatformPublicationPatch,
+  type Platforms,
   type UpdatePieceInput,
 } from '../shared/piece.js';
 
@@ -26,6 +31,34 @@ export class PieceAlreadyExistsError extends Error {
 
 function computeVersion(rawContent: string): string {
   return crypto.createHash('sha256').update(rawContent).digest('hex').slice(0, 16);
+}
+
+function mergePlatformPublication(
+  existing: PlatformPublication,
+  patch: PlatformPublicationPatch | undefined,
+  todayDate: string,
+): PlatformPublication {
+  if (!patch) {
+    return existing;
+  }
+  const nextStatus = patch.status ?? existing.status;
+  let nextPublishedAt =
+    patch.published_at !== undefined ? patch.published_at : existing.published_at;
+  if (nextStatus === 'published' && !nextPublishedAt && patch.published_at === undefined) {
+    nextPublishedAt = todayDate;
+  }
+  return {
+    status: nextStatus,
+    scheduled_at:
+      patch.scheduled_at !== undefined ? patch.scheduled_at : existing.scheduled_at,
+    published_at: nextPublishedAt,
+    copy: patch.copy ?? existing.copy,
+    hashtags: patch.hashtags ?? existing.hashtags,
+  };
+}
+
+function hasAnyPublishedPlatform(platforms: Platforms): boolean {
+  return PLATFORM_KEYS.some((key) => platforms[key].status === 'published');
 }
 
 export class PieceRepository {
@@ -172,21 +205,43 @@ export class PieceRepository {
       throw new PieceNotFoundError(slug);
     }
 
+    const now = new Date().toISOString();
+    const todayDate = now.slice(0, 10);
+
+    const nextPlatforms: Platforms = patch.platforms
+      ? {
+          instagram: mergePlatformPublication(
+            existing.platforms.instagram,
+            patch.platforms.instagram,
+            todayDate,
+          ),
+          tiktok: mergePlatformPublication(
+            existing.platforms.tiktok,
+            patch.platforms.tiktok,
+            todayDate,
+          ),
+          youtube: mergePlatformPublication(
+            existing.platforms.youtube,
+            patch.platforms.youtube,
+            todayDate,
+          ),
+        }
+      : existing.platforms;
+
+    let nextStatus: PieceStatus = patch.status ?? existing.status;
+    if (patch.platforms && hasAnyPublishedPlatform(nextPlatforms) && nextStatus !== 'discarded') {
+      nextStatus = 'published';
+    }
+
     const updated: Piece = {
       ...existing,
       title: patch.title ?? existing.title,
       format: patch.format ?? existing.format,
-      status: patch.status ?? existing.status,
+      status: nextStatus,
       style_example: patch.style_example ?? existing.style_example,
       sources: patch.sources ?? existing.sources,
       visual_cues: patch.visual_cues ?? existing.visual_cues,
-      platforms: patch.platforms
-        ? {
-            instagram: patch.platforms.instagram ?? existing.platforms.instagram,
-            tiktok: patch.platforms.tiktok ?? existing.platforms.tiktok,
-            youtube: patch.platforms.youtube ?? existing.platforms.youtube,
-          }
-        : existing.platforms,
+      platforms: nextPlatforms,
       media: patch.media
         ? {
             raw: patch.media.raw !== undefined ? patch.media.raw : existing.media.raw,
@@ -201,7 +256,7 @@ export class PieceRepository {
             visual_notes: patch.script.visual_notes ?? existing.script.visual_notes,
           }
         : existing.script,
-      updated_at: new Date().toISOString(),
+      updated_at: now,
     };
 
     const serialized = serializePieceMarkdown(updated);

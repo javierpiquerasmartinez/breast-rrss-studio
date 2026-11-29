@@ -16,6 +16,7 @@ import {
 } from './piece-repository.js';
 import { registerContentEvents } from './content-watcher.js';
 import { registerContextRoutes } from './context-routes.js';
+import { registerCalendarRoutes } from './calendar-routes.js';
 import { registerMediaRoutes } from './media-routes.js';
 
 export interface BuildServerOptions {
@@ -33,6 +34,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   });
 
   await registerContentEvents(app, options.rootDir);
+  registerCalendarRoutes(app, repository);
 
   app.get('/api/pieces', async (request, reply) => {
     const parsedQuery = PieceListQuerySchema.safeParse(request.query);
