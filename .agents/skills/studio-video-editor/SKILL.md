@@ -1,116 +1,94 @@
 ---
 name: studio-video-editor
-description: Edit and assemble a recorded Piece video into a polished 9:16 Reel using Whisper word-level silence/retake removal, bespoke animated HyperFrames motion graphics + karaoke captions, zoom emphasis, subtle SFX, and capcut-kit. Use when running postproduction on a Pendiente de editar Piece, previewing its visual plan, or re-rendering approved Visual Cues into a CapCut project and edited.mp4.
+description: Edit and assemble a recorded Piece video into a polished 9:16 Reel using Whisper large-v3-turbo silence/retake removal with re-transcription verification, HyperFrames registry components + media-use SFX/grading + editorial captions, animated zoom keyframes, and capcut-kit. Use when running postproduction on a Pendiente de editar Piece, previewing its visual plan, or re-rendering approved Visual Cues into a CapCut project and edited.mp4.
 ---
 
 # Agente Editor de vídeo (`studio-video-editor`)
 
-Transforma una **Pieza** en estado **Pendiente de editar** (`to_edit`) con vídeo bruto vinculado (`media.raw`) e **Indicaciones Visuales** aprobadas en un **Reel profesional listo para publicar** (`9:16`, `1080×1920`):
+Transforma una **Pieza** en estado **Pendiente de editar** (`to_edit`) con vídeo bruto vinculado (`media.raw`) e **Indicaciones Visuales** aprobadas en un **Reel profesional listo para publicar** (`9:16`, `1080×1920`), apoyándose obligatoriamente en las skills reales de **`hyperframes`** (`.agents/skills/hyperframes`, `hyperframes-registry`, `media-use`) y en los presets y comandos de **`capcut-kit`**:
 
-- **Corte quirúrgico** de silencios muertos y tomas repetidas/trabas a partir de transcripción palabra a palabra (Whisper).
-- **Reencuadre vertical `9:16`** cuando el bruto sea horizontal (`16:9`).
-- **Gráficos animados a medida con HyperFrames** (nunca cajas de texto genéricas ni estáticas): citas científicas con subrayado animado, diagramas SVG animados y *lower-thirds* cinéticos con transparencia alfa real (ProRes 4444 `--format mov`).
-- **Subtítulos dinámicos palabra a palabra** sincronizados en zona segura.
-- **Énfasis de cámara** (zoom-in / zoom-out en ganchos, preguntas y matices clave) y **SFX sutiles** (`highlight`, `swoosh`, `pop`) en entradas de gráficos.
-- **Doble entrega:** proyecto editable de **CapCut** (`capcut-kit`) + archivo final reproducible **`content/<slug>/media/edited.mp4`** vinculado en `piece.md` con transición a **Editado** (`edited`).
+- **Corte quirúrgico verificado** con `whisper-large-v3-turbo` + `silencedetect` + **re-transcripción obligatoria del audio cortado** para demostrar que no queda ninguna toma repetida, traba ni silencio muerto.
+- **Reencuadre `9:16` + etalonaje editorial + voz de estudio** (`highpass`, EQ de presencia, compresión suave, `loudnorm -14 LUFS` y micro-crossfades en los cortes).
+- **Gráficos animados con componentes reales de `hyperframes-registry`** (`catalog` / `add`: `inline-highlight`, `lt-clean-bar`, `caption-editorial-emphasis`, curvas GSAP) — **prohibido** crear cajas genéricas ni tapar los ojos en cámara.
+- **SFX reales vía `media-use`** (`pnpm exec hyperframes media-use resolve --type sfx`).
+- **Doble entrega:** proyecto editable de **CapCut** (`capcut-kit` con `replay`, `graphics`, `add-overlay` y `keyframe` animados) + archivo final reproducible **`content/<slug>/media/edited.mp4`** verificado fotograma a fotograma y vinculado en `piece.md` con transición a **Editado** (`edited`).
 
 ## Requisitos previos del entorno
 
-- `hyperframes` instalado como dependencia local (`pnpm exec hyperframes render`) + skills oficiales de HyperFrames en `.agents/skills/hyperframes/`.
-- `uv` y `uvx` en el `PATH` (para transcripción rápida en Apple Silicon vía `uvx --from mlx-whisper mlx_whisper` y ejecución de `capcut-kit`).
-- `CAPCUT_KIT_DIR` configurado en `.env` (ej. `/Users/javipiqueras/git/jpdev/capcut-kit`) con `capcut-bridge.py`.
+- `hyperframes` instalado como dependencia local (`pnpm exec hyperframes`) + skills en `.agents/skills/hyperframes/`, `.agents/skills/hyperframes-registry/` y `.agents/skills/media-use/`.
+- `uv` / `uvx` en el `PATH` (`uvx --from mlx-whisper mlx_whisper` en Apple Silicon y `uv run capcut-bridge.py`).
+- `CAPCUT_KIT_DIR` configurado en `.env` (ej. `/Users/javipiqueras/git/jpdev/capcut-kit`) con sus presets en `presets/tiktok-raw-style.md` y `presets/captions-style.md`.
 - `ffmpeg` / `ffprobe` en el `PATH` + aplicación de escritorio de CapCut instalada en macOS.
 
 ## Estándar visual de marca (Dra. Tania Valverde)
 
-- **Formato por defecto:** `9:16` (`1080×1920`, `30 fps`), salvo indicación expresa de la creadora.
-- **Paleta editorial:** crema cálido `#fdfaf7`, rosa editorial `#b55365` / `#8f3747`, acento pastel `#f4b6c2`, tinta oscura `#1e242b`, resaltador amarillo suave `#fde68a` (para subrayados de artículos).
-- **Zonas seguras:** dejar libres los 180 px superiores y los **300 px inferiores** (interfaz de Instagram Reels / TikTok). Colocar los subtítulos en torno a `bottom: 320px` y los *lower-thirds* por encima de los subtítulos (`top: 1180px`) para evitar cualquier colisión.
+- **Formato por defecto:** `9:16` (`1080×1920`, `30 fps`).
+- **Paleta editorial:** crema cálido `#fdfaf7`, rosa editorial `#b55365` / `#8f3747`, acento pastel `#f4b6c2`, tinta `#1c2229`, resaltador `#fde68a`.
+- **Regla anti-solapamiento facial:** nunca colocar overlays sobre los ojos o la boca de la doctora. Los overlays superiores (ej. tarjeta de *paper* científico) deben ir compactos en la **banda superior por encima de la cabeza** (`top: 88px`, altura máx. `340px`); los *lower-thirds* van sobre el torso (`top: 1200px`) y los subtítulos en `bottom: 300px` (encima de la interfaz inferior de Reels/TikTok).
 
 ## Flujo obligatorio de postproducción
 
-### 1. Verifica la Pieza y el vídeo bruto
+### 1. Verifica la Pieza y consulta las skills de ambos repositorios
 
-1. Ejecuta `pnpm tsx src/cli/studio-pieces.ts get <slug>` y comprueba:
-   - `media.raw` apunta a un archivo existente dentro de `content/<slug>/media/`.
-   - `status` es `to_edit` (**Pendiente de editar**) o `edited` (re-edición).
-   - Revisa `visual_cues` aprobadas (`approved: true`). Si faltan aprobaciones importantes, pregunta antes de omitirlas.
-2. Inspecciona `media/raw.*` con `ffprobe` para conocer resolución, orientación, códec y duración.
-3. Si el bruto es horizontal (`16:9`, ej. `1920×1080`) y el objetivo es `9:16`, genera una copia reencuadrada vertical limpia en `/tmp/<slug>-work/raw-9x16.mp4` (`crop=ih*9/16:ih,scale=1080:1920`, H.264 `yuv420p`, AAC 192k) manteniendo intacto el `media/raw.*` original.
+1. Ejecuta `pnpm tsx src/cli/studio-pieces.ts get <slug>` y valida `media.raw` y `visual_cues` aprobadas.
+2. Lee (si no están en contexto):
+   - `.agents/skills/hyperframes-registry/SKILL.md`
+   - `.agents/skills/media-use/SKILL.md`
+   - `<CAPCUT_KIT_DIR>/presets/tiktok-raw-style.md` y `<CAPCUT_KIT_DIR>/presets/captions-style.md`
 
-### 2. Transcripción palabra a palabra y EDL quirúrgico (`cuts.json`)
+### 2. Transcripción `large-v3-turbo`, detección de retakes y verificación obligatoria
 
-1. Extrae audio WAV mono 16 kHz y transcribe con marcas de tiempo por palabra:
+1. Extrae audio WAV mono 16 kHz y transcribe con marcas por palabra usando `mlx-community/whisper-large-v3-turbo`:
    ```bash
    ffmpeg -y -i content/<slug>/media/raw.* -vn -ac 1 -ar 16000 /tmp/<slug>-work/audio.wav
    uvx --from mlx-whisper mlx_whisper /tmp/<slug>-work/audio.wav \
-     --model mlx-community/whisper-small-mlx --language es \
+     --model mlx-community/whisper-large-v3-turbo --language es \
      --word-timestamps True --output-format json --output-dir /tmp/<slug>-work
    ```
-2. Lee la transcripción completa con marcas de tiempo y construye `/tmp/<slug>-work/cuts.json` (contrato de `capcut-kit`: `{ clip, fps, segments: [{ clip, start, end, note }] }`):
-   - Recorta todo silencio muerto inicial y final.
-   - **Elimina tomas repetidas, trabas y falsos inicios** (conserva siempre la última toma limpia y fluida).
-   - Recorta pausas internas largas (`>= 0.40s`) dejando un respiro natural (`~0.08s`).
-3. Remapea todas las palabras y marcas de tiempo al nuevo timeline recortado (`/tmp/<slug>-work/remapped-transcript.json`), deduplicando palabras en bordes de corte y corrigiendo ortografía médica española (nombres de autores, términos clínicos).
-4. Localiza el **segundo exacto** en el timeline recortado donde la creadora pronuncia el ancla de cada **Indicación Visual** aprobada.
+2. **Detección de tomas repetidas y falsos inicios:**
+   - Inspecciona cualquier palabra cuya duración en Whisper supere `1.5 s` (suele ocultar un *retake* o traba) y re-transcribe esas ventanas cortas + ejecuta `ffmpeg -af silencedetect=noise=-35dB:d=0.25` para obtener los límites acústicos exactos.
+   - Construye `/tmp/<slug>-work/cuts.json` conservando **únicamente la toma limpia y completa** de cada frase y recortando silencios muertos (`>= 0.35 s`).
+3. **Puerta de calidad obligatoria (re-transcripción del corte):**
+   - Genera `/tmp/<slug>-work/cut-audio.wav` con los segmentos de `cuts.json` y vuelve a transcribirlo con `whisper-large-v3-turbo`.
+   - Comprueba que la transcripción resultante no contiene **ninguna frase ni palabra repetida** ni cortes bruscos. Usa **esas marcas de tiempo reales del audio cortado** como fuente de verdad para los subtítulos y las **Indicaciones Visuales**.
 
-### 3. Diseña y renderiza gráficos animados a medida con HyperFrames
+### 3. Reencuadre `9:16`, etalonaje y voz de estudio
 
-**Regla crítica:** nunca entregues tarjetas de texto estáticas ni genéricas. Lee `.agents/skills/hyperframes/SKILL.md` (y `references/runtimes.md`) y crea composiciones HTML deterministas controladas por `hf-seek` en `content/<slug>/media/graphics/`:
+Genera `/tmp/<slug>-work/raw-9x16-graded.mp4` preservando intacto `media/raw.*`:
+- Vídeo: `crop=ih*9/16:ih,scale=1080:1920:flags=lanczos`, ligero etalonaje editorial cálido (`eq`, `colorbalance`, `unsharp`, `vignette`), `yuv420p`, `30 fps`.
+- Voz: `highpass=f=85`, EQ limpia (`-1.5 dB @ 220 Hz`, `+2.5 dB @ 3.2 kHz`), `acompressor` suave y `loudnorm=I=-14:TP=-1.5:LRA=9`.
 
-- **Cita científica (`overlay`):** tarjeta editorial tipo *paper* / PubMed con cabecera de revista/autores y **subrayado fluorescente animado** (`clip-path` o `scaleX`) sincronizado con el momento en que la creadora menciona el dato.
-- **Explicación clínica / diagrama (`fullscreen`):** **diagrama SVG animado** (trazos `stroke-dashoffset`, capas progresivas, comparativas visuales claras y etiquetas legibles en móvil).
-- **Matiz / advertencia (`overlay`):** *lower-third* editorial cinético con barra lateral animada y jerarquía tipográfica limpia.
+### 4. Gráficos y subtítulos con `hyperframes-registry` + SFX reales con `media-use`
 
-Renderiza cada composición respetando el canal alfa real:
-- Para **`overlay`**: pasa **siempre `--format mov`** (genera ProRes 4444 `yuva444p12le` con transparencia real):
-  ```bash
-  pnpm exec hyperframes render content/<slug>/media/graphics \
-    --composition 01-cue-1-overlay.html --format mov \
-    --output content/<slug>/media/graphics/01-cue-1-overlay.mov --fps 30 --quality looks
-  ```
-- Para **`fullscreen`**: pasa `--format mp4`.
-- Verifica con `ffprobe` que todos los `.mov` de overlay tengan `pix_fmt=yuva444p12le` (o `yuva444p10le`).
+1. Busca e instala componentes reales del catálogo de HyperFrames en `/tmp/<slug>-work/hf-reg` (`pnpm exec hyperframes catalog --query "..." --json` y `pnpm exec hyperframes add <item> --dir ...`), como mínimo:
+   - `inline-highlight` (subrayado de rotulador animado para citas científicas).
+   - `lt-clean-bar` (*lower-third* con barrido `clip-path` y barra lateral animada).
+   - `caption-editorial-emphasis` (subtítulos editoriales con contraste tipográfico sans + serif cursiva en palabras clave).
+2. Resuelve SFX reales con `media-use` (nunca sintetizar pitidos):
+   ```bash
+   pnpm exec hyperframes media-use resolve --type sfx --intent "soft airy whoosh transition" --project /tmp/<slug>-work/hf-reg
+   pnpm exec hyperframes media-use resolve --type sfx --intent "subtle ui pop click" --project /tmp/<slug>-work/hf-reg
+   pnpm exec hyperframes media-use resolve --type sfx --intent "marker pen highlight paper" --project /tmp/<slug>-work/hf-reg
+   ```
+3. Adapta los componentes instalados al contenido clínico de la **Pieza** en `content/<slug>/media/graphics/` y renderiza:
+   - Todos los `overlay` y `captions-overlay.html` con **`--format mov`** (ProRes 4444 con canal alfa real `yuva444p12le`, verificado con `ffprobe`).
+   - Todos los `fullscreen` con **`--format mp4`**.
 
-### 4. Subtítulos dinámicos palabra a palabra (`captions-overlay.mov`)
+### 5. Ensamblaje en CapCut (`capcut-kit`) con `keyframe` animados
 
-1. Agrupa el transcript remapeado en bloques breves de 3–4 palabras (rompiendo en signos de puntuación y pausas `>= 0.45s`).
-2. Genera `content/<slug>/media/graphics/captions-overlay.html` con animación determinista `hf-seek` (píldora oscura de alto contraste en `bottom: 320px`, palabra activa resaltada en rosa claro `#f9c6d0` con ligero pop `scale(1.07)`).
-3. Renderiza con `--format mov --fps 30 --quality looks` a `content/<slug>/media/graphics/captions-overlay.mov`.
+1. Prepara `<padre-de-CAPCUT_KIT_DIR>/projects/<slug>/` (`raw/raw-9x16-graded.mp4`, `transcript/cuts.json`, `assets/`, `graphics-plan.json`).
+2. Ejecuta desde `CAPCUT_KIT_DIR`:
+   - `uv run capcut-bridge.py replay <slug> --name <draft>`
+   - `uv run capcut-bridge.py graphics <draft> <slug>`
+   - `uv run capcut-bridge.py add-overlay <draft> <path/captions-overlay.mov> --at 0.0 --layer 2`
+   - Aplica **curvas de zoom animadas** con `keyframe` (ej. `1.00 -> 1.08` progresivo en gancho, preguntas y CTA) en lugar de saltos estáticos.
 
-### 5. SFX sutiles y ensamblaje en CapCut (`capcut-kit`)
+### 6. Render de `media/edited.mp4`, verificación visual y cierre
 
-1. Prepara efectos de sonido discretos (`highlight.wav`, `swoosh.wav`, `pop.wav`) para acompañar la entrada de cada gráfico (volumen de mezcla discreto, sin competir con la voz).
-2. Prepara el directorio de trabajo del contrato de `capcut-kit` en `<padre-de-CAPCUT_KIT_DIR>/projects/<slug>/`:
-   - `raw/raw-9x16.mp4` (o el clip de referencia de `cuts.json`)
-   - `transcript/cuts.json`
-   - `assets/` con todos los gráficos `.mov`/`.mp4` + `captions-overlay.mov`
-   - `graphics-plan.json` con los timestamps exactos remapeados
-3. Ejecuta desde `CAPCUT_KIT_DIR`:
-   - `uv run capcut-bridge.py replay <slug> --name <slug>` (crea el proyecto editable en CapCut con todos los cortes)
-   - `uv run capcut-bridge.py graphics <slug> <slug>` (coloca gráficos y subtítulos en el timeline)
-   - Aplica **zoom-in / zoom-out de énfasis** (`keyframe` / `transform` `1.06–1.11`) en gancho, preguntas clave, matiz clínico y CTA.
-   - Coloca los SFX en los puntos de entrada de cada gráfico.
-
-### 6. Renderiza `media/edited.mp4`, verifica fotogramas y actualiza la Pieza
-
-1. Ensambla con `ffmpeg` el archivo final reproducible **`content/<slug>/media/edited.mp4`** (`1080×1920`, H.264 `yuv420p`, AAC 192k, `+faststart`) aplicando exactamente:
-   - Los segmentos de `cuts.json` con el énfasis de zoom en los beats seleccionados.
-   - Superposición con canal alfa real de los overlays (`01-cue-1-overlay.mov`, `03-cue-3-overlay.mov`), inserción de los fullscreen (`02-cue-2-fullscreen.mp4`) y capa superior de subtítulos (`captions-overlay.mov`).
-   - Mezcla de audio con los SFX en los timestamps exactos (`amix` / `adelay`, SFX atenuados `-14 dB` a `-18 dB`).
-2. **Verificación visual obligatoria:** extrae al menos 3 fotogramas clave de `content/<slug>/media/edited.mp4` (uno por cada **Indicación Visual** + subtítulos) con `ffmpeg -ss <t> -i content/<slug>/media/edited.mp4 -frames:v 1` e inspecciónalos con `read_file` para confirmar:
-   - Encuadre vertical `9:16` limpio con la doctora bien centrada.
-   - Transparencia alfa real en los overlays (vídeo visible detrás).
-   - Gráficos animados legibles, estéticos y sin solapamiento con los subtítulos.
-3. Vincula el vídeo final y pasa la **Pieza** a **Editado**:
+1. Ensambla `content/<slug>/media/edited.mp4` (`1080×1920`, H.264 `yuv420p`, AAC 192k, `+faststart`) aplicando los cortes de `cuts.json`, micro-crossfades de audio (`20 ms`) en cada corte, zooms progresivos suaves en los beats de énfasis, overlays con canal alfa real, gráficos fullscreen, subtítulos arriba de todo y mezcla discreta de los SFX reales de `media-use`.
+2. **Verificación visual obligatoria:** extrae fotogramas clave (gancho + cada **Indicación Visual** + subtítulos) con `ffmpeg` e inspecciónalos con `read_file` para confirmar que nada tapa la cara, el alfa es limpio y los subtítulos son legibles.
+3. Vincula y actualiza la **Pieza**:
    ```bash
    pnpm tsx src/cli/studio-pieces.ts update <slug> --json '{"status":"edited","media":{"edited":"media/edited.mp4"}}'
    ```
-4. Limpia los archivos temporales en `/tmp/<slug>-work/`.
-
-### 7. Resumen final para la creadora
-
-Responde en español usando el vocabulario de `GLOSSARY.md` indicando:
-- `slug`, duración original vs. duración final recortada (silencios y tomas repetidas eliminadas) y confirmación del estado **Editado**.
-- Detalle de los gráficos animados creados en `content/<slug>/media/graphics/` (diferenciando superpuestos con alfa y pantalla completa), subtítulos dinámicos, puntos de zoom y SFX.
-- Nombre del proyecto editable listo en CapCut y confirmación de que `media/edited.mp4` ya puede previsualizarse directamente en la pestaña **Vídeo** de la app web.
+4. Limpia `/tmp/<slug>-work/` y entrega el resumen en español usando `GLOSSARY.md`.
