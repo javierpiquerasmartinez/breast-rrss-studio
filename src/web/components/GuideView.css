@@ -1,0 +1,348 @@
+.guide-layout {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 20px;
+  max-width: 1320px;
+  width: 100%;
+  margin: 0 auto;
+  min-height: calc(100vh - 132px);
+}
+
+.guide-sidebar {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 14px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-self: start;
+}
+
+.guide-sidebar-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.guide-sidebar-header h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  color: var(--text-primary);
+}
+
+.guide-sidebar-header p {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.guide-readonly-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.guide-doc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.guide-doc-item {
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.guide-doc-item:hover {
+  background: var(--bg-canvas);
+  border-color: var(--border-subtle);
+}
+
+.guide-doc-item.is-selected {
+  background: var(--accent-soft);
+  border-color: #e6c3ca;
+}
+
+.guide-doc-title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.guide-doc-item.is-selected .guide-doc-title {
+  color: var(--accent-primary-hover);
+}
+
+.guide-doc-desc {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.guide-doc-path {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.guide-workspace {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.guide-toolbar {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: #fcfbf9;
+}
+
+.guide-doc-heading h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.24rem;
+  color: var(--text-primary);
+}
+
+.guide-doc-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.guide-doc-meta code {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+
+.guide-error-banner {
+  padding: 10px 24px;
+  font-size: 0.85rem;
+  background: #fdf2f2;
+  color: #8c2c3c;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.guide-content {
+  flex: 1;
+  padding: 26px 32px 42px;
+  line-height: 1.7;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  overflow-y: auto;
+}
+
+.guide-content h1,
+.guide-content h2,
+.guide-content h3,
+.guide-content h4 {
+  font-family: var(--font-serif);
+  color: var(--text-primary);
+  margin: 1.5em 0 0.6em;
+  line-height: 1.3;
+}
+
+.guide-content h1:first-child {
+  margin-top: 0;
+}
+
+.guide-content h1 {
+  font-size: 1.6rem;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.guide-content h2 {
+  font-size: 1.22rem;
+}
+
+.guide-content h3 {
+  font-size: 1.04rem;
+}
+
+.guide-content h4 {
+  font-size: 0.96rem;
+}
+
+.guide-content p {
+  margin: 0.75em 0;
+}
+
+.guide-content a {
+  color: var(--accent-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.guide-content a:hover {
+  color: var(--accent-primary-hover);
+}
+
+.guide-doc-ref {
+  font-weight: 500;
+}
+
+.guide-content ul,
+.guide-content ol {
+  margin: 0.6em 0 1em;
+  padding-left: 22px;
+}
+
+.guide-content li {
+  margin: 0.35em 0;
+}
+
+.guide-content blockquote {
+  margin: 1.1em 0;
+  padding: 12px 16px;
+  background: var(--bg-canvas);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--text-secondary);
+}
+
+.guide-content hr {
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  margin: 1.8em 0;
+}
+
+.guide-content code {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.85em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.guide-content pre {
+  background: #f4f1ec;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  overflow-x: auto;
+}
+
+.guide-content pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.guide-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 1.1em 0;
+}
+
+.guide-content table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.guide-content th,
+.guide-content td {
+  border: 1px solid var(--border-subtle);
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.guide-content th {
+  background: var(--bg-canvas);
+  font-weight: 600;
+}
+
+.guide-mermaid-card {
+  margin: 1.3em 0;
+  padding: 18px 16px;
+  background: #fcfbf9;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+}
+
+.guide-mermaid-card.is-loading {
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  padding: 28px 16px;
+}
+
+.guide-mermaid-card.is-error {
+  background: #fdf2f2;
+  border-color: #ebc2c8;
+}
+
+.guide-mermaid-error-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #8c2c3c;
+  margin-bottom: 8px;
+}
+
+.guide-mermaid-svg {
+  display: flex;
+  justify-content: center;
+  min-width: min-content;
+}
+
+.guide-mermaid-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.guide-empty-state {
+  padding: 56px 24px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 900px) {
+  .guide-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .guide-content {
+    padding: 20px 18px 32px;
+  }
+}

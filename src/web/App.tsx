@@ -23,12 +23,13 @@ import { DiscardedArchive } from './components/DiscardedArchive.js';
 import { EditorialCalendar } from './components/EditorialCalendar.js';
 import { KanbanCard } from './components/KanbanCard.js';
 import { useContentEvents } from './hooks/useContentEvents.js';
+import { GuideView } from './components/GuideView.js';
 import { KnowledgeBaseView } from './components/KnowledgeBaseView.js';
 import { PieceEditor } from './components/PieceEditor.js';
 import { PiecePlatformsModal } from './components/PlatformsPanel.js';
 import { PieceMediaModal } from './components/MediaPanel.js';
 
-type ActiveView = 'board' | 'calendar' | 'discarded' | 'knowledge_base';
+type ActiveView = 'board' | 'calendar' | 'discarded' | 'knowledge_base' | 'guide';
 
 export function App() {
   const [pieces, setPieces] = useState<Piece[]>([]);
@@ -283,6 +284,17 @@ export function App() {
           >
             Base de Conocimiento
           </button>
+          <button
+            type="button"
+            className={`view-tab${!selectedEditorPiece && activeView === 'guide' ? ' is-active' : ''}`}
+            onClick={() => {
+              setSelectedSlug(null);
+              setActiveView('guide');
+            }}
+            aria-current={!selectedEditorPiece && activeView === 'guide' ? 'page' : undefined}
+          >
+            Guía
+          </button>
         </nav>
 
         <div className="topbar-actions">
@@ -324,6 +336,8 @@ export function App() {
       <main className={selectedEditorPiece ? 'editor-container' : 'board-container'}>
         {!selectedEditorPiece && activeView === 'knowledge_base' ? (
           <KnowledgeBaseView />
+        ) : !selectedEditorPiece && activeView === 'guide' ? (
+          <GuideView />
         ) : isLoading ? (
           <div className="loading-state">Cargando tablero editorial…</div>
         ) : selectedEditorPiece ? (

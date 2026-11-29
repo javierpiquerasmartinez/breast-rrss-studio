@@ -17,6 +17,7 @@ import {
 } from './piece-repository.js';
 import { registerContentEvents } from './content-watcher.js';
 import { registerContextRoutes } from './context-routes.js';
+import { registerGuideRoutes } from './guide-routes.js';
 import { registerCalendarRoutes } from './calendar-routes.js';
 import { registerMediaRoutes } from './media-routes.js';
 
@@ -112,6 +113,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   });
 
   registerContextRoutes(app, options.rootDir);
+  registerGuideRoutes(app, options.rootDir);
   await registerMediaRoutes(app, {
     repository,
     rootDir: options.rootDir,
