@@ -8,6 +8,7 @@ import {
   SlugSchema,
   UpdatePieceInputSchema,
 } from '../shared/piece.js';
+import { filterPieces, PieceListQuerySchema } from '../shared/piece-filters.js';
 import {
   PieceAlreadyExistsError,
   PieceNotFoundError,
@@ -28,8 +29,16 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     return { ok: true };
   });
 
-  app.get('/api/pieces', async () => {
-    const pieces = await repository.listPieces();
+  app.get('/api/pieces', async (request, reply) => {
+    const parsedQuery = PieceListQuerySchema.safeParse(request.query);
+    if (!parsedQuery.success) {
+      return reply.status(400).send({
+        error: 'Parámetros de filtro no válidos',
+        details: parsedQuery.error.flatten(),
+      });
+    }
+    const allPieces = await repository.listPieces();
+    const pieces = filterPieces(allPieces, parsedQuery.data);
     return { pieces };
   });
 
