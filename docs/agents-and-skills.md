@@ -32,13 +32,13 @@ flowchart TB
   Web -->|"Subida / streaming vídeo"| Media
   Web -->|"Edición directa"| KB
 
-  Auto -.->|"CLI headless"| Researcher
-  Auto -.->|"Notificación matutina"| Telegram
+  Auto -->|"CLI headless"| Researcher
+  Auto -->|"Notificación matutina"| Telegram
 
   Manual --> Researcher
   Manual --> Writer
   Manual --> Pieces
-  Manual -.-> Editor
+  Manual --> Editor
 
   Researcher -->|"Lee fuentes y formatos"| KB
   Researcher -->|"Crea solo en Radar"| Pieces
@@ -46,8 +46,8 @@ flowchart TB
   Writer -->|"Guarda en Borrador"| Pieces
   Pieces -->|"Lee / valida / escribe"| Content
   Pieces -->|"Copia vídeo bruto -> Pendiente de editar"| Media
-  Editor -.->|"Lee Indicaciones Visuales y vídeo bruto"| Content
-  Editor -.->|"Genera gráficos HyperFrames + proyecto CapCut"| Media
+  Editor -->|"Lee Indicaciones Visuales y vídeo bruto"| Content
+  Editor -->|"Genera gráficos HyperFrames + proyecto CapCut -> Editado"| Media
 ```
 
 ## 2. Inventario completo de agentes y skills
@@ -57,8 +57,8 @@ flowchart TB
 | **Gestión de Piezas** (`studio-pieces`) | `.agents/skills/studio-pieces/SKILL.md` + `src/cli/studio-pieces.ts` | **Activo (Fase 1)** | `content/<slug>/piece.md` (listado, filtros por estado o `style_example`, detalle de una **Pieza**) | Crea, actualiza o descarta `content/<slug>/piece.md` validado con `PieceSchema`; copia vídeo bruto a `content/<slug>/media/raw.*` y pasa la **Pieza** a **Pendiente de editar** | Manual en Antigravity / Claude Code (directamente o invocada por `studio-researcher` y `studio-writer`) |
 | **Agente Investigador** (`studio-researcher`) | `.agents/skills/studio-researcher/SKILL.md` | **Activo (Fase 1)** | `context/fuentes_cientificas.md`, `context/formatos.md` y todo el histórico de `content/` (incluyendo **Descartado** como memoria negativa) | Crea entre 1 y 3 **Piezas** nuevas **exclusivamente en estado `Radar`** con fuentes científicas verificadas y sin **Guion** | Manual en Antigravity / Claude Code (barrido de actualidad o **Temas Evergreen**) y automático a las 07:00 en Fase 2 |
 | **Agente Redactor** (`studio-writer`) | `.agents/skills/studio-writer/SKILL.md` | **Activo (Fase 1)** | `context/estilo_y_tono.md`, `context/formatos.md`, `context/disclaimers.md`, `context/fuentes_cientificas.md`, `context/ejemplos_aprobados/*.md` y **Piezas** con `style_example: true` | Actualiza la **Pieza** a estado **Borrador** (`draft`) con **Guion** (Gancho, Desarrollo, Cierre/CTA, Notas visuales), **Indicaciones Visuales** ancladas y *copies* por plataforma. Propone (solo tras aprobación) mejoras en `context/estilo_y_tono.md` | Manual en Antigravity / Claude Code al pedir redactar o iterar un **Guion** |
-| **Pipeline diario + Telegram** (`automation/run-daily-radar.ts`) | `automation/daily-radar-pipeline.ts`, `automation/headless-cli-runner.ts`, `automation/telegram-notifier.ts`, `automation/launchd/com.breastrrss.daily-radar.plist.template` | **Activo (Fase 2)** | Invoca `studio-researcher` en modo *headless* (ADR-0002) sobre la **Base de Conocimiento** e histórico de **Piezas** | Crea **Piezas** nuevas en **Radar** y envía un resumen breve unidireccional por Telegram con relevancia, fuente y enlace directo a la app web | Automático diario a las 07:00 vía `launchd` en el Mac Mini (configurable) o manual con `pnpm run daily-radar` |
-| **Agente Editor de Vídeo** (`studio-video-editor`) *(planificado)* | Integración HyperFrames + `capcut-kit` | **Planificado (Fase 3)** | `content/<slug>/piece.md` (**Indicaciones Visuales** aprobadas y texto del **Guion**) y `content/<slug>/media/raw.*` | Genera gráficos animados deterministas con HyperFrames y ensambla un proyecto editable de CapCut con vídeo bruto, cortes, subtítulos y recursos en `content/<slug>/media/` | Manual en Antigravity / Claude Code cuando una **Pieza** está en **Pendiente de editar** |
+| **Pipeline diario + Telegram** (`automation/run-daily-radar.ts`) | `automation/daily-radar-pipeline.ts`, `automation/headless-cli-runner.ts`, `automation/telegram-notifier.ts`, `automation/launchd/com.breastrrss.daily-radar.plist.template` | **Activo (Fase 2)** | Invoca `studio-researcher` en modo *headless* (ADR-0002) sobre la **Base de Conocimiento** e histórico de **Piezas** | Crea **Piezas** nuevas en **Radar** y envía un resumen breve unidireccional por Telegram con relevancia, fuente y enlace directo a la app web | Automático diario a las 07:00 vía `launchd` en el Mac Mini (configurable) o manual con `pnpm run pipeline:daily` |
+| **Agente Editor de Vídeo** (`studio-video-editor`) | `.agents/skills/studio-video-editor/SKILL.md` + `src/cli/studio-video-editor.ts` + `src/video/` | **Activo (Fase 3)** | `content/<slug>/piece.md` (**Indicaciones Visuales** aprobadas y texto del **Guion**) y `content/<slug>/media/raw.*` | Genera gráficos animados deterministas con HyperFrames (`media/graphics/`), ensambla el proyecto editable de CapCut mediante `capcut-kit` (`media/capcut-project.json`), vincula `media.edited` y pasa la **Pieza** a **Editado** (`edited`) | Manual en Antigravity / Claude Code (o `pnpm tsx src/cli/studio-video-editor.ts edit <slug>`) cuando una **Pieza** está en **Pendiente de editar** |
 
 ## 3. Detalle operativo de la CLI `studio-pieces`
 

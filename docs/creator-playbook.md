@@ -88,7 +88,20 @@ El agente copiará el vídeo a `content/<slug>/media/raw.mov` y moverá automát
 
 ---
 
-## Receta 5: Agendar en el Calendario Editorial y gestionar plataformas
+## Receta 5: Postproducción automática con HyperFrames y CapCut
+
+**Cuándo usarla:** cuando la **Pieza** ya está en **Pendiente de editar** (vídeo bruto subido e **Indicaciones Visuales** aprobadas) y quieres generar el montaje inicial.
+
+1. Abre **Antigravity** o **Claude Code** y pídele al agente editor (activará `studio-video-editor`):
+
+> «Edita el vídeo de la pieza `<slug>` generando los gráficos animados con HyperFrames y ensamblando el proyecto de CapCut.»
+
+2. El agente ejecutará el plan visual (9:16 por defecto), renderizará los recursos `overlay` y `fullscreen` en `content/<slug>/media/graphics/`, ensamblará el proyecto editable con `capcut-kit`, vinculará el vídeo editado y pasará la **Pieza** automáticamente a **Editado**.
+3. Abre la **Pieza** en la app web para previsualizar el resultado (o abre el proyecto en CapCut si deseas hacer algún ajuste fino antes de publicar).
+
+---
+
+## Receta 6: Agendar en el Calendario Editorial y gestionar plataformas
 
 **Cuándo usarla:** cuando el vídeo final ya está montado y revisado (estado **Editado**) y quieres planificar cuándo sale en Instagram, TikTok y YouTube.
 
@@ -103,7 +116,7 @@ El agente copiará el vídeo a `content/<slug>/media/raw.mov` y moverá automát
 
 ---
 
-## Receta 6: Editar estilo, tono y reglas en la Base de Conocimiento
+## Receta 7: Editar estilo, tono y reglas en la Base de Conocimiento
 
 **Cuándo usarla:** cuando quieras afinar tu voz, añadir nuevas fuentes científicas permitidas, ajustar la duración de un formato o actualizar tus disclaimers médicos.
 
