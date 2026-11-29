@@ -275,15 +275,16 @@
 .guide-content table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 0.84rem;
 }
 
 .guide-content th,
 .guide-content td {
   border: 1px solid var(--border-subtle);
-  padding: 9px 12px;
+  padding: 8px 10px;
   text-align: left;
   vertical-align: top;
+  overflow-wrap: anywhere;
 }
 
 .guide-content th {
@@ -323,6 +324,7 @@
   display: flex;
   justify-content: center;
   min-width: min-content;
+  padding: 4px 14px;
 }
 
 .guide-mermaid-svg svg {

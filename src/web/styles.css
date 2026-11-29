@@ -65,8 +65,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 16px 28px;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 24px;
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-subtle);
@@ -76,6 +77,7 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .brand-mark {
@@ -110,7 +112,8 @@ body {
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .piece-counter {
@@ -125,11 +128,13 @@ body {
 .btn-primary,
 .btn-secondary {
   font-family: inherit;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 500;
   border-radius: var(--radius-sm);
-  padding: 9px 16px;
+  padding: 8px 14px;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
 
@@ -203,10 +208,10 @@ body {
 
 .kanban-board {
   display: grid;
-  grid-template-columns: repeat(6, minmax(260px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(6, minmax(212px, 1fr));
+  gap: 12px;
   align-items: start;
-  min-width: 1620px;
+  min-width: 1332px;
 }
 
 .kanban-column {
@@ -547,6 +552,8 @@ body {
   border: 1px solid var(--border-subtle);
   background: var(--bg-canvas);
   color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .live-dot {
@@ -610,12 +617,22 @@ body {
 
 .card-footer-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .card-footer-row .status-select {
-  flex: 1;
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+}
+
+.card-footer-row .btn-media-trigger,
+.card-footer-row .discard-button {
+  flex: 1 1 0;
+  text-align: center;
+  min-width: 0;
 }
 
 .btn-media-trigger {
@@ -774,7 +791,8 @@ body {
 .view-tabs {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px;
   background: var(--bg-canvas);
   border: 1px solid var(--border-subtle);
   padding: 4px;
@@ -784,16 +802,18 @@ body {
 .view-tab {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 0.83rem;
   font-weight: 500;
   color: var(--text-secondary);
   background: transparent;
   border: none;
   border-radius: 999px;
-  padding: 6px 14px;
+  padding: 6px 12px;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
