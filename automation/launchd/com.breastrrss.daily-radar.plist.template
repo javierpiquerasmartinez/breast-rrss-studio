@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.breastrrss.daily-radar</string>
+
+  <key>WorkingDirectory</key>
+  <string>{{REPO_DIR}}</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{PNPM_BIN}}</string>
+    <string>run</string>
+    <string>pipeline:daily</string>
+  </array>
+
+  <!-- Horario diario configurable: por defecto todos los días a las 07:00 -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>7</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>{{PATH}}</string>
+    <key>STUDIO_ROOT_DIR</key>
+    <string>{{REPO_DIR}}</string>
+  </dict>
+
+  <key>StandardOutPath</key>
+  <string>{{LOG_DIR}}/daily-radar.out.log</string>
+
+  <key>StandardErrorPath</key>
+  <string>{{LOG_DIR}}/daily-radar.err.log</string>
+
+  <key>RunAtLoad</key>
+  <false/>
+</dict>
+</plist>
