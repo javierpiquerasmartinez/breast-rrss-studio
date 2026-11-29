@@ -8,6 +8,7 @@ import {
 import { createPiece, fetchPieces, updatePieceStatus } from './api.js';
 import { CreatePieceModal } from './components/CreatePieceModal.js';
 import { KanbanCard } from './components/KanbanCard.js';
+import { PieceMediaModal } from './components/MediaPanel.js';
 
 export function App() {
   const [pieces, setPieces] = useState<Piece[]>([]);
@@ -18,6 +19,7 @@ export function App() {
   const [updatingSlugs, setUpdatingSlugs] = useState<Set<string>>(new Set());
   const [draggedSlug, setDraggedSlug] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<PieceStatus | null>(null);
+  const [mediaPieceSlug, setMediaPieceSlug] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -40,6 +42,8 @@ export function App() {
   }, []);
 
   const activePieces = pieces.filter((piece) => piece.status !== 'discarded');
+  const selectedMediaPiece =
+    mediaPieceSlug ? pieces.find((piece) => piece.slug === mediaPieceSlug) ?? null : null;
 
   async function handleCreatePiece(input: {
     title: string;
@@ -206,6 +210,7 @@ export function App() {
                           piece={piece}
                           isUpdating={updatingSlugs.has(piece.slug)}
                           onStatusChange={handleStatusChange}
+                          onOpenMedia={(target) => setMediaPieceSlug(target.slug)}
                           onDragStart={handleDragStart}
                           onDragEnd={handleDragEnd}
                         />
@@ -224,6 +229,16 @@ export function App() {
         isSubmitting={isCreating}
         onClose={() => setIsCreateOpen(false)}
         onSubmit={handleCreatePiece}
+      />
+
+      <PieceMediaModal
+        piece={selectedMediaPiece}
+        onClose={() => setMediaPieceSlug(null)}
+        onPieceUpdated={(updated) =>
+          setPieces((current) =>
+            current.map((item) => (item.slug === updated.slug ? updated : item)),
+          )
+        }
       />
     </div>
   );

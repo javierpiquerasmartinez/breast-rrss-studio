@@ -1,0 +1,208 @@
+import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { PIECE_STATUS_LABELS, type Piece } from '../../shared/piece.js';
+import { getPieceMediaUrl, uploadRawVideo } from '../api.js';
+
+interface MediaPanelProps {
+  piece: Piece;
+  onPieceUpdated: (piece: Piece) => void;
+}
+
+export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  async function handleFileUpload(file: File) {
+    setError(null);
+    setSuccessMessage(null);
+    setIsUploading(true);
+    try {
+      const updated = await uploadRawVideo(piece.slug, file);
+      onPieceUpdated(updated);
+      setSuccessMessage(
+        'Vídeo bruto guardado en local. La pieza ha pasado automáticamente a Pendiente de editar.',
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al subir el vídeo bruto.');
+    } finally {
+      setIsUploading(false);
+    }
+  }
+
+  function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) {
+      void handleFileUpload(file);
+    }
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!isUploading) {
+      setIsDragging(true);
+    }
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsDragging(false);
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragging(false);
+    if (isUploading) return;
+    const file = event.dataTransfer.files?.[0];
+    if (file) {
+      void handleFileUpload(file);
+    }
+  }
+
+  return (
+    <section className="media-panel" aria-label="Medios de la pieza">
+      <div
+        className={`media-dropzone${isDragging ? ' is-dragging' : ''}${isUploading ? ' is-uploading' : ''}`}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="video/*"
+          className="sr-only"
+          onChange={handleInputChange}
+          disabled={isUploading}
+        />
+
+        <p className="media-dropzone-title">
+          {isUploading
+            ? 'Subiendo vídeo bruto…'
+            : piece.media.raw
+              ? 'Arrastra un nuevo vídeo bruto para reemplazar el actual'
+              : 'Arrastra aquí el vídeo bruto grabado con tu móvil o cámara'}
+        </p>
+        <p className="media-dropzone-hint">
+          Se guarda en la carpeta local de medios (excluida de Git) y pasa la pieza a{' '}
+          <strong>Pendiente de editar</strong>.
+        </p>
+
+        <button
+          type="button"
+          className="btn-primary"
+          disabled={isUploading}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          {isUploading ? 'Guardando…' : 'Seleccionar vídeo bruto'}
+        </button>
+      </div>
+
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {successMessage && (
+        <p className="media-success" role="status">
+          {successMessage}
+        </p>
+      )}
+
+      <div className="media-player-grid">
+        <div className="media-player-card">
+          <div className="media-player-header">
+            <h3>Vídeo bruto</h3>
+            {piece.media.raw && <span className="media-path-badge">{piece.media.raw}</span>}
+          </div>
+          {piece.media.raw ? (
+            <video
+              key={`raw-${piece.media.raw}-${piece.updated_at}`}
+              className="media-video"
+              controls
+              preload="metadata"
+              src={getPieceMediaUrl(piece.slug, 'raw', piece.updated_at)}
+            />
+          ) : (
+            <div className="media-empty">
+              Aún no hay vídeo bruto vinculado a esta pieza.
+            </div>
+          )}
+        </div>
+
+        <div className="media-player-card">
+          <div className="media-player-header">
+            <h3>Vídeo editado</h3>
+            {piece.media.edited && <span className="media-path-badge">{piece.media.edited}</span>}
+          </div>
+          {piece.media.edited ? (
+            <video
+              key={`edited-${piece.media.edited}-${piece.updated_at}`}
+              className="media-video"
+              controls
+              preload="metadata"
+              src={getPieceMediaUrl(piece.slug, 'edited', piece.updated_at)}
+            />
+          ) : (
+            <div className="media-empty">
+              Todavía no hay vídeo final editado disponible para previsualizar.
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+interface PieceMediaModalProps {
+  piece: Piece | null;
+  onClose: () => void;
+  onPieceUpdated: (piece: Piece) => void;
+}
+
+export function PieceMediaModal({ piece, onClose, onPieceUpdated }: PieceMediaModalProps) {
+  if (!piece) return null;
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="media-modal-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div className="modal-panel media-modal-panel">
+        <div className="modal-header">
+          <div>
+            <h2 id="media-modal-title">{piece.title}</h2>
+            <p className="modal-subtitle">
+              Estado actual: <strong>{PIECE_STATUS_LABELS[piece.status]}</strong>
+            </p>
+          </div>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onClose}
+            aria-label="Cerrar panel de medios"
+          >
+            ✕
+          </button>
+        </div>
+
+        <MediaPanel piece={piece} onPieceUpdated={onPieceUpdated} />
+      </div>
+    </div>
+  );
+}
