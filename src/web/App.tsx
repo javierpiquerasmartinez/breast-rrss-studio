@@ -16,6 +16,7 @@ import { CreatePieceModal } from './components/CreatePieceModal.js';
 import { EditorialCalendar } from './components/EditorialCalendar.js';
 import { KanbanCard } from './components/KanbanCard.js';
 import { PiecePlatformsModal } from './components/PlatformsPanel.js';
+import { PieceMediaModal } from './components/MediaPanel.js';
 
 type ActiveView = 'board' | 'calendar';
 
@@ -31,6 +32,7 @@ export function App() {
   const [updatingSlugs, setUpdatingSlugs] = useState<Set<string>>(new Set());
   const [draggedSlug, setDraggedSlug] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<PieceStatus | null>(null);
+  const [mediaPieceSlug, setMediaPieceSlug] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -56,6 +58,8 @@ export function App() {
   const selectedPiece = selectedPieceSlug
     ? pieces.find((piece) => piece.slug === selectedPieceSlug) ?? null
     : null;
+  const selectedMediaPiece =
+    mediaPieceSlug ? pieces.find((piece) => piece.slug === mediaPieceSlug) ?? null : null;
 
   async function handleCreatePiece(input: {
     title: string;
@@ -259,6 +263,7 @@ export function App() {
                           isUpdating={updatingSlugs.has(piece.slug)}
                           onStatusChange={handleStatusChange}
                           onOpenPiece={(slug) => setSelectedPieceSlug(slug)}
+                          onOpenMedia={(target) => setMediaPieceSlug(target.slug)}
                           onDragStart={handleDragStart}
                           onDragEnd={handleDragEnd}
                         />
@@ -284,6 +289,16 @@ export function App() {
         isSaving={isSavingPlatforms}
         onClose={() => setSelectedPieceSlug(null)}
         onSave={handleUpdatePlatforms}
+      />
+
+      <PieceMediaModal
+        piece={selectedMediaPiece}
+        onClose={() => setMediaPieceSlug(null)}
+        onPieceUpdated={(updated) =>
+          setPieces((current) =>
+            current.map((item) => (item.slug === updated.slug ? updated : item)),
+          )
+        }
       />
     </div>
   );

@@ -79,3 +79,28 @@ export async function fetchCalendarEvents(params?: {
   const data = (await response.json()) as { events: CalendarEvent[] };
   return data.events;
 }
+
+export function getPieceMediaUrl(
+  slug: string,
+  kind: 'raw' | 'edited',
+  cacheKey?: string,
+): string {
+  const base = `/api/pieces/${encodeURIComponent(slug)}/media/${kind}`;
+  return cacheKey ? `${base}?v=${encodeURIComponent(cacheKey)}` : base;
+}
+
+export async function uploadRawVideo(slug: string, file: File): Promise<Piece> {
+  const response = await fetch(`/api/pieces/${encodeURIComponent(slug)}/media/raw`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+      'X-Filename': encodeURIComponent(file.name),
+    },
+    body: file,
+  });
+  const data = (await response.json()) as { piece?: Piece; error?: string };
+  if (!response.ok || !data.piece) {
+    throw new Error(data.error ?? 'No se pudo subir el vídeo bruto.');
+  }
+  return data.piece;
+}
