@@ -54,4 +54,4 @@ Cuando aparezca un término técnico imprescindible, acompañarlo siempre de su 
 
 ## Notas de aprendizaje de estilo
 
-*(Espacio reservado para incorporar matices de voz, expresiones propias o correcciones recurrentes aprobadas por la creadora.)*
+- **Citas visuales selectivas de fuentes:** No es necesario mostrar fuentes en pantalla en todos los vídeos, pero cuando el **Guion** se apoye en estudios o guías clínicas especialmente relevantes (p. ej. `noticia_cientifica` o consensos clave), citar brevemente a los autores o sociedad en el texto hablado y añadir una **Indicación Visual** (`overlay`) estilo tarjeta de artículo/guía con subrayado animado destacando la frase o hallazgo concreto que se menciona.
