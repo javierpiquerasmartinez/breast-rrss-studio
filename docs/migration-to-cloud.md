@@ -25,7 +25,7 @@ Esta guía explica paso a paso cómo desplegar **Breast RRSS Studio** online (**
    ```json
    [
      {
-       "AllowedOrigins": ["https://breast-rrss-studio.vercel.app", "http://localhost:5173"],
+       "AllowedOrigins": ["https://studio.drataniavalverde.com", "https://breast-rrss-studio.vercel.app", "http://localhost:5173"],
        "AllowedMethods": ["GET", "PUT", "HEAD"],
        "AllowedHeaders": ["*"],
        "ExposeHeaders": ["ETag", "Content-Length", "Content-Range", "Accept-Ranges"],
@@ -50,7 +50,7 @@ Esta guía explica paso a paso cómo desplegar **Breast RRSS Studio** online (**
    - `STUDIO_API_TOKEN` (el token generado arriba)
    - `CRON_SECRET` (opcional, recomendado para proteger `/api/cron/keepalive`)
    - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`
-4. Despliega y verifica `https://breast-rrss-studio.vercel.app/api/health` → debe responder `{"ok":true}`.
+4. Despliega y verifica `https://studio.drataniavalverde.com/api/health` (o `https://breast-rrss-studio.vercel.app/api/health`) → debe responder `{"ok":true}`.
 5. El archivo `vercel.json` configura automáticamente un **Vercel Cron** cada 3 días (`/api/cron/keepalive`) para evitar que Supabase Free Tier se pause por inactividad.
 
 ---
@@ -80,7 +80,7 @@ cp -R content context ~/Desktop/backup-breast-studio/
 2. Copia `~/Desktop/backup-breast-studio/content` y `~/Desktop/backup-breast-studio/context` dentro de `~/breast-rrss-studio-cloud/` (sobrescribiendo solo esa copia temporal de migración).
 3. Crea `~/breast-rrss-studio-cloud/.env` con las dos variables de conexión a la nube:
    ```env
-   STUDIO_API_URL=https://breast-rrss-studio.vercel.app
+   STUDIO_API_URL=https://studio.drataniavalverde.com
    STUDIO_API_TOKEN=<el-mismo-token-configurado-en-vercel>
    ```
 4. Haz primero una simulación en seco para verificar qué se va a subir:
@@ -94,7 +94,7 @@ cp -R content context ~/Desktop/backup-breast-studio/
    Verás el resumen final con cuántas **Piezas**, documentos de **Base de Conocimiento** y vídeos en R2 se han subido sin errores.
 
 ### 2.3 Validación visual en la plataforma online
-1. Abre `https://breast-rrss-studio.vercel.app` en el navegador e inicia sesión con la cuenta de la doctora.
+1. Abre `https://studio.drataniavalverde.com` en el navegador e inicia sesión con la cuenta de la doctora.
 2. Comprueba que:
    - Aparecen todas sus **Piezas** y sus últimos **Guiones** redactados en el Mac Mini.
    - La **Base de Conocimiento** refleja sus ajustes de estilo y tono.
@@ -110,7 +110,7 @@ Una vez validado en el Paso 2.3 que todo está en la nube:
    - Asegúrate de tener el repositorio actualizado en `main` (`git pull`). *(En el Mac Mini, como ya tienes el backup en `~/Desktop/backup-breast-studio/` y todo validado en la nube, puedes limpiar los cambios locales de `content/` antes de hacer `git pull`.)*
    - Crea el archivo `.env` en la raíz del proyecto en **ambos Macs** con:
      ```env
-     STUDIO_API_URL=https://breast-rrss-studio.vercel.app
+     STUDIO_API_URL=https://studio.drataniavalverde.com
      STUDIO_API_TOKEN=<tu-token-privado>
      ```
    - Instala dependencias si hace falta (`pnpm install`).

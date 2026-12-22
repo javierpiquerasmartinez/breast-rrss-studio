@@ -45,7 +45,7 @@ export class StudioApiClient {
     const rawToken = options.apiToken ?? process.env.STUDIO_API_TOKEN?.trim();
     if (!rawUrl) {
       throw new Error(
-        'Falta STUDIO_API_URL en tu archivo .env local (ej. https://breast-rrss-studio.vercel.app).',
+        'Falta STUDIO_API_URL en tu archivo .env local (ej. https://studio.drataniavalverde.com).',
       );
     }
     if (!rawToken) {
