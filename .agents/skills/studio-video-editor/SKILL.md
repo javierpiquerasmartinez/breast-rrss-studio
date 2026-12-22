@@ -11,7 +11,7 @@ Transforma una **Pieza** en estado **Pendiente de editar** (`to_edit`) con víde
 - **Reencuadre `9:16` + etalonaje editorial + voz de estudio** (`highpass`, EQ de presencia, compresión suave, `loudnorm -14 LUFS` y micro-crossfades en los cortes).
 - **Gráficos animados con componentes reales de `hyperframes-registry`** (`catalog` / `add`: `inline-highlight`, `lt-clean-bar`, `caption-editorial-emphasis`, curvas GSAP) — **prohibido** crear cajas genéricas ni tapar los ojos en cámara.
 - **SFX reales vía `media-use`** (`pnpm exec hyperframes media-use resolve --type sfx`).
-- **Doble entrega:** proyecto editable de **CapCut** (`capcut-kit` con `replay`, `graphics`, `add-overlay` y `keyframe` animados) + archivo final reproducible **`content/<slug>/media/edited.mp4`** verificado fotograma a fotograma y vinculado en `piece.md` con transición a **Editado** (`edited`).
+- **Doble entrega:** proyecto editable de **CapCut** en caché local (`.studio-cache/<slug>/media/`, `capcut-kit` con `replay`, `graphics`, `add-overlay` y `keyframe` animados) + archivo final reproducible **`edited.mp4`** verificado fotograma a fotograma, subido a **Cloudflare R2** (`pieces/<slug>/edited.mp4`) y vinculado en la **Pieza** con transición a **Editado** (`edited`).
 
 ## Requisitos previos del entorno
 
@@ -31,7 +31,8 @@ Transforma una **Pieza** en estado **Pendiente de editar** (`to_edit`) con víde
 ### 1. Verifica la Pieza y consulta las skills de ambos repositorios
 
 1. Ejecuta `pnpm tsx src/cli/studio-pieces.ts get <slug>` y valida `media.raw` y `visual_cues` aprobadas.
-2. Lee (si no están en contexto):
+2. Descarga el vídeo bruto desde Cloudflare R2 a la caché local (`.studio-cache/<slug>/media/`) usando `pnpm tsx src/cli/studio-video-editor.ts edit <slug>` (o descargando desde la URL firmada de `/api/pieces/<slug>/media/raw/url`).
+3. Lee (si no están en contexto):
    - `.agents/skills/hyperframes-registry/SKILL.md`
    - `.agents/skills/media-use/SKILL.md`
    - `<CAPCUT_KIT_DIR>/presets/tiktok-raw-style.md` y `<CAPCUT_KIT_DIR>/presets/captions-style.md`

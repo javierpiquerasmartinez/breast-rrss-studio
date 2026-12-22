@@ -10,33 +10,81 @@ import {
 } from '../shared/piece.js';
 import { filterPieces, PieceListQuerySchema } from '../shared/piece-filters.js';
 import {
+  extractBearerToken,
+  timingSafeTokenEqual,
+  type AuthIdentity,
+  type AuthVerifier,
+} from './auth.js';
+import { registerCalendarRoutes } from './calendar-routes.js';
+import type { ContextStore } from './context-repository.js';
+import { registerContextRoutes } from './context-routes.js';
+import { registerGuideRoutes } from './guide-routes.js';
+import { registerMediaRoutes } from './media-routes.js';
+import type { MediaStorage } from './media-storage.js';
+import {
   PieceAlreadyExistsError,
   PieceConflictError,
   PieceNotFoundError,
-  PieceRepository,
+  type PieceStore,
 } from './piece-repository.js';
-import { registerContentEvents } from './content-watcher.js';
-import { registerContextRoutes } from './context-routes.js';
-import { registerGuideRoutes } from './guide-routes.js';
-import { registerCalendarRoutes } from './calendar-routes.js';
-import { registerMediaRoutes } from './media-routes.js';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    authIdentity?: AuthIdentity;
+  }
+}
 
 export interface BuildServerOptions {
-  rootDir: string;
+  pieceStore: PieceStore;
+  contextStore: ContextStore;
+  mediaStorage: MediaStorage;
+  authVerifier: AuthVerifier;
+  docsDir: string;
+  cronSecret?: string;
   staticDir?: string;
   logger?: boolean;
 }
 
 export async function buildServer(options: BuildServerOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: options.logger ?? false });
-  const repository = new PieceRepository(options.rootDir);
+  const { pieceStore, contextStore, mediaStorage, authVerifier, cronSecret } = options;
 
   app.get('/api/health', async () => {
     return { ok: true };
   });
 
-  await registerContentEvents(app, options.rootDir);
-  registerCalendarRoutes(app, repository);
+  app.get('/api/cron/keepalive', async (request, reply) => {
+    if (cronSecret) {
+      const provided = extractBearerToken(request.headers.authorization);
+      if (!provided || !timingSafeTokenEqual(provided, cronSecret)) {
+        return reply.status(401).send({ error: 'No autorizado para ejecutar keepalive' });
+      }
+    }
+    await pieceStore.ping?.();
+    return { ok: true, timestamp: new Date().toISOString() };
+  });
+
+  app.addHook('onRequest', async (request, reply) => {
+    const urlPath = request.url.split('?')[0] ?? '';
+    if (!urlPath.startsWith('/api/')) {
+      return;
+    }
+    if (urlPath === '/api/health' || urlPath === '/api/cron/keepalive') {
+      return;
+    }
+
+    const identity = await authVerifier.verify(request.headers.authorization);
+    if (!identity) {
+      return reply.status(401).send({ error: 'No autorizado. Inicia sesión o configura tu token.' });
+    }
+    request.authIdentity = identity;
+  });
+
+  app.get('/api/auth/me', async (request) => {
+    return { identity: request.authIdentity };
+  });
+
+  registerCalendarRoutes(app, pieceStore);
 
   app.get('/api/pieces', async (request, reply) => {
     const parsedQuery = PieceListQuerySchema.safeParse(request.query);
@@ -46,7 +94,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
         details: parsedQuery.error.flatten(),
       });
     }
-    const allPieces = await repository.listPieces();
+    const allPieces = await pieceStore.listPieces();
     const pieces = filterPieces(allPieces, parsedQuery.data);
     return { pieces };
   });
@@ -56,7 +104,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     if (!parsedSlug.success) {
       return reply.status(400).send({ error: 'Slug de pieza no válido' });
     }
-    const piece = await repository.getPiece(parsedSlug.data);
+    const piece = await pieceStore.getPiece(parsedSlug.data);
     if (!piece) {
       return reply.status(404).send({ error: 'Pieza no encontrada' });
     }
@@ -66,7 +114,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   app.post('/api/pieces', async (request, reply) => {
     try {
       const input = CreatePieceInputSchema.parse(request.body);
-      const piece = await repository.createPiece(input);
+      const piece = await pieceStore.createPiece(input);
       return reply.status(201).send({ piece });
     } catch (error) {
       if (error instanceof ZodError) {
@@ -89,7 +137,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     }
     try {
       const patch = UpdatePieceInputSchema.parse(request.body);
-      const piece = await repository.updatePiece(parsedSlug.data, patch);
+      const piece = await pieceStore.updatePiece(parsedSlug.data, patch);
       return reply.status(200).send({ piece });
     } catch (error) {
       if (error instanceof ZodError) {
@@ -112,17 +160,16 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     }
   });
 
-  registerContextRoutes(app, options.rootDir);
-  registerGuideRoutes(app, options.rootDir);
+  registerContextRoutes(app, contextStore);
+  registerGuideRoutes(app, path.dirname(options.docsDir));
   await registerMediaRoutes(app, {
-    repository,
-    rootDir: options.rootDir,
+    repository: pieceStore,
+    mediaStorage,
   });
 
-  const staticDir = options.staticDir ?? path.join(options.rootDir, 'dist', 'web');
-  if (fs.existsSync(staticDir)) {
+  if (options.staticDir && fs.existsSync(options.staticDir)) {
     await app.register(fastifyStatic, {
-      root: staticDir,
+      root: options.staticDir,
       prefix: '/',
     });
 

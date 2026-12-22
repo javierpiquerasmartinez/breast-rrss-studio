@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { buildServer } from '../src/server/app.js';
+import { createTestApp } from './helpers/test-server.js';
 
 describe('Discarded archive & Board filters HTTP API (real Fastify + tempDir)', () => {
   let tempDir: string;
@@ -16,7 +16,7 @@ describe('Discarded archive & Board filters HTTP API (real Fastify + tempDir)', 
   });
 
   it('excludes discarded Pieces by default, lists them in archive queries, and restores to radar or draft', async () => {
-    const server = await buildServer({ rootDir: tempDir });
+    const { app: server } = await createTestApp();
     try {
       const activeRes = await server.inject({
         method: 'POST',
@@ -50,12 +50,13 @@ describe('Discarded archive & Board filters HTTP API (real Fastify + tempDir)', 
       expect(discardRes.statusCode).toBe(200);
       expect(discardRes.json().piece.status).toBe('discarded');
 
-      // Persisted on disk
-      const diskContent = await fs.readFile(
-        path.join(tempDir, 'content', candidateSlug, 'piece.md'),
-        'utf-8',
-      );
-      expect(diskContent).toContain('status: discarded');
+      // Persisted in store
+      const persistedRes = await server.inject({
+        method: 'GET',
+        url: `/api/pieces/${candidateSlug}`,
+      });
+      expect(persistedRes.statusCode).toBe(200);
+      expect(persistedRes.json().piece.status).toBe('discarded');
 
       // Default GET /api/pieces excludes discarded pieces
       const defaultListRes = await server.inject({
@@ -127,7 +128,7 @@ describe('Discarded archive & Board filters HTTP API (real Fastify + tempDir)', 
   });
 
   it('filters Pieces by text query across title and script content (case and accent insensitive)', async () => {
-    const server = await buildServer({ rootDir: tempDir });
+    const { app: server } = await createTestApp();
     try {
       await server.inject({
         method: 'POST',
@@ -217,7 +218,7 @@ describe('Discarded archive & Board filters HTTP API (real Fastify + tempDir)', 
   });
 
   it('filters Pieces by format, platformStatus, specific platform, and combined criteria, and rejects invalid query params', async () => {
-    const server = await buildServer({ rootDir: tempDir });
+    const { app: server } = await createTestApp();
     try {
       await server.inject({
         method: 'POST',

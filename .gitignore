@@ -8,3 +8,5 @@ content/*/media/
 playwright-report/
 test-results/
 .pnpm-store/
+.studio-cache/
+backups/

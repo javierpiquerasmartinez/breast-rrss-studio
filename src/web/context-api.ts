@@ -1,4 +1,5 @@
 import type { ContextDocument, ContextDocumentSummary } from '../shared/context.js';
+import { authorizedFetch } from './supabase.js';
 
 function encodeDocumentPath(name: string): string {
   return name
@@ -8,7 +9,7 @@ function encodeDocumentPath(name: string): string {
 }
 
 export async function fetchContextDocuments(): Promise<ContextDocumentSummary[]> {
-  const response = await fetch('/api/context');
+  const response = await authorizedFetch('/api/context');
   if (!response.ok) {
     throw new Error('No se pudo cargar la lista de documentos de la Base de Conocimiento.');
   }
@@ -17,7 +18,7 @@ export async function fetchContextDocuments(): Promise<ContextDocumentSummary[]>
 }
 
 export async function fetchContextDocument(name: string): Promise<ContextDocument> {
-  const response = await fetch(`/api/context/${encodeDocumentPath(name)}`);
+  const response = await authorizedFetch(`/api/context/${encodeDocumentPath(name)}`);
   const data = (await response.json()) as { document?: ContextDocument; error?: string };
   if (!response.ok || !data.document) {
     throw new Error(data.error ?? 'No se pudo cargar el documento seleccionado.');
@@ -29,14 +30,14 @@ export async function saveContextDocument(
   name: string,
   content: string,
 ): Promise<ContextDocument> {
-  const response = await fetch(`/api/context/${encodeDocumentPath(name)}`, {
+  const response = await authorizedFetch(`/api/context/${encodeDocumentPath(name)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ content }),
   });
   const data = (await response.json()) as { document?: ContextDocument; error?: string };
   if (!response.ok || !data.document) {
-    throw new Error(data.error ?? 'No se pudieron guardar los cambios en disco.');
+    throw new Error(data.error ?? 'No se pudieron guardar los cambios en la nube.');
   }
   return data.document;
 }

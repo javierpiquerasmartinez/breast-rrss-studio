@@ -3,6 +3,7 @@ import type {
   PieceContentEvent,
   PieceContentEventType,
 } from '../../shared/content-events.js';
+import { supabase } from '../supabase.js';
 
 export type ContentEventsConnectionStatus =
   | 'connecting'
@@ -10,19 +11,17 @@ export type ContentEventsConnectionStatus =
   | 'reconnecting';
 
 export interface UseContentEventsOptions {
-  url?: string;
   enabled?: boolean;
   onEvent: (event: PieceContentEvent) => void;
 }
 
-const PIECE_EVENT_TYPES: PieceContentEventType[] = [
-  'piece:created',
-  'piece:updated',
-  'piece:deleted',
-];
+function mapRealtimeEventType(eventType: string): PieceContentEventType {
+  if (eventType === 'INSERT') return 'piece:created';
+  if (eventType === 'DELETE') return 'piece:deleted';
+  return 'piece:updated';
+}
 
 export function useContentEvents({
-  url = '/api/events',
   enabled = true,
   onEvent,
 }: UseContentEventsOptions): { status: ContentEventsConnectionStatus } {
@@ -34,46 +33,46 @@ export function useContentEvents({
   }, [onEvent]);
 
   useEffect(() => {
-    if (!enabled || typeof EventSource === 'undefined') {
+    const client = supabase;
+    if (!enabled || !client) {
       return;
     }
 
     setStatus('connecting');
-    const source = new EventSource(url);
-
-    const handleConnected = () => {
-      setStatus('connected');
-    };
-
-    const handlePieceEvent = (rawEvent: MessageEvent<string>) => {
-      try {
-        const parsed = JSON.parse(rawEvent.data) as PieceContentEvent;
-        if (parsed && typeof parsed.slug === 'string') {
-          onEventRef.current(parsed);
+    const channel = client
+      .channel('studio-pieces-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'pieces' },
+        (payload) => {
+          const record = (payload.new && Object.keys(payload.new).length > 0
+            ? payload.new
+            : payload.old) as { slug?: string; version?: string; updated_at?: string } | undefined;
+          if (!record?.slug) return;
+          onEventRef.current({
+            type: mapRealtimeEventType(payload.eventType),
+            slug: record.slug,
+            version: record.version,
+            timestamp: record.updated_at ?? new Date().toISOString(),
+          });
+        },
+      )
+      .subscribe((subscriptionStatus) => {
+        if (subscriptionStatus === 'SUBSCRIBED') {
+          setStatus('connected');
+        } else if (
+          subscriptionStatus === 'CHANNEL_ERROR' ||
+          subscriptionStatus === 'TIMED_OUT' ||
+          subscriptionStatus === 'CLOSED'
+        ) {
+          setStatus('reconnecting');
         }
-      } catch {
-        // Ignore malformed SSE frames
-      }
-    };
-
-    const handleError = () => {
-      setStatus('reconnecting');
-    };
-
-    source.addEventListener('connected', handleConnected);
-    for (const eventType of PIECE_EVENT_TYPES) {
-      source.addEventListener(eventType, handlePieceEvent as EventListener);
-    }
-    source.onerror = handleError;
+      });
 
     return () => {
-      source.removeEventListener('connected', handleConnected);
-      for (const eventType of PIECE_EVENT_TYPES) {
-        source.removeEventListener(eventType, handlePieceEvent as EventListener);
-      }
-      source.close();
+      void client.removeChannel(channel);
     };
-  }, [url, enabled]);
+  }, [enabled]);
 
   return { status };
 }

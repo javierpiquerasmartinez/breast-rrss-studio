@@ -1,4 +1,5 @@
-import { PieceRepository } from '../src/server/piece-repository.js';
+import { StudioApiClient } from '../src/cli/studio-api-client.js';
+import type { PieceStore } from '../src/server/piece-repository.js';
 import type { Piece } from '../src/shared/piece.js';
 import type { AgentCliRunResult, AgentCliRunner } from './headless-cli-runner.js';
 import {
@@ -37,6 +38,7 @@ export interface DailyRadarPipelineOptions {
   runner: AgentCliRunner;
   notifier: TelegramNotifier;
   studioUrl: string;
+  pieceStore?: Pick<PieceStore, 'listPieces'>;
   now?: Date;
   timeoutMs?: number;
 }
@@ -54,7 +56,7 @@ export async function runDailyRadarPipeline(
   options: DailyRadarPipelineOptions,
 ): Promise<DailyRadarPipelineResult> {
   const now = options.now ?? new Date();
-  const repo = new PieceRepository(options.rootDir);
+  const repo = options.pieceStore ?? new StudioApiClient();
 
   const beforePieces = await repo.listPieces();
   const existingSlugs = new Set(beforePieces.map((piece) => piece.slug));

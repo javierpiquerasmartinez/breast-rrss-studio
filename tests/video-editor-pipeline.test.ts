@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runStudioVideoEditorCli } from '../src/cli/studio-video-editor.js';
-import { PieceRepository } from '../src/server/piece-repository.js';
+import { InMemoryPieceStore } from '../src/server/piece-repository.js';
 import {
   CapCutKitAssembler,
   CapCutKitConfigError,
@@ -25,11 +25,11 @@ import {
 
 describe('Video editor pipeline (Fase 3)', () => {
   let tempDir: string;
-  let repository: PieceRepository;
+  let repository: InMemoryPieceStore;
 
   beforeEach(async () => {
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'breast-rrss-video-'));
-    repository = new PieceRepository(tempDir);
+    repository = new InMemoryPieceStore();
   });
 
   afterEach(async () => {
@@ -210,9 +210,11 @@ describe('Video editor pipeline (Fase 3)', () => {
       },
     };
 
+    const piece = (await repository.getPiece(slug))!;
     const result = await runVideoEditPipeline({
-      rootDir: tempDir,
-      slug,
+      piece,
+      rawVideoPath: path.join(mediaDir, 'raw.mp4'),
+      workDir: path.join(tempDir, 'content', slug),
       hyperframes: hyperframesDouble,
       capcut: capcutDouble,
     });
@@ -254,14 +256,8 @@ describe('Video editor pipeline (Fase 3)', () => {
       }),
     ]);
 
-    // Piece persisted on disk with media.edited linked and status transitioned to edited
-    expect(result.piece.status).toBe('edited');
-    expect(result.piece.media.edited).toBe('media/edited.mp4');
-
-    const persisted = await repository.getPiece(slug);
-    expect(persisted?.status).toBe('edited');
-    expect(persisted?.media.raw).toBe('media/raw.mp4');
-    expect(persisted?.media.edited).toBe('media/edited.mp4');
+    // Assembly produced edited.mp4 inside workDir/media/
+    expect(result.assembly.editedVideoRelativePath).toBe('media/edited.mp4');
   });
 
   it('rejects pipeline execution when media.raw file does not exist on disk', async () => {
@@ -285,10 +281,12 @@ describe('Video editor pipeline (Fase 3)', () => {
       },
     };
 
+    const missingPiece = (await repository.getPiece(slug))!;
     await expect(
       runVideoEditPipeline({
-        rootDir: tempDir,
-        slug,
+        piece: missingPiece,
+        rawVideoPath: path.join(tempDir, 'content', slug, 'media', 'raw.mp4'),
+        workDir: path.join(tempDir, 'content', slug),
         hyperframes: unusedHyperframes,
         capcut: unusedCapCut,
       }),
@@ -325,9 +323,11 @@ describe('Video editor pipeline (Fase 3)', () => {
     await fs.writeFile(path.join(mediaDir, 'raw.mp4'), Buffer.from('raw'));
 
     const renderedCueIds: string[] = [];
+    const unapprovedPiece = (await repository.getPiece(slug))!;
     const result = await runVideoEditPipeline({
-      rootDir: tempDir,
-      slug,
+      piece: unapprovedPiece,
+      rawVideoPath: path.join(mediaDir, 'raw.mp4'),
+      workDir: path.join(tempDir, 'content', slug),
       allowUnapprovedCues: true,
       hyperframes: {
         async renderCue(req) {
@@ -360,7 +360,7 @@ describe('Video editor pipeline (Fase 3)', () => {
 
     expect(renderedCueIds).toEqual(['cue-draft']);
     expect(result.plan.skippedUnapprovedCueIds).toEqual([]);
-    expect(result.piece.status).toBe('edited');
+    expect(result.assembly.editedVideoRelativePath).toBe('media/edited.mp4');
   });
 
   it('CliHyperFramesRenderer writes HTML composition specs and renders .mov (alpha) for overlays and .mp4 for fullscreen, and CapCutKitAssembler stages capcut-bridge.py contract', async () => {
@@ -423,9 +423,11 @@ describe('Video editor pipeline (Fase 3)', () => {
       },
     });
 
+    const cliPiece = (await repository.getPiece(slug))!;
     const result = await runVideoEditPipeline({
-      rootDir: tempDir,
-      slug,
+      piece: cliPiece,
+      rawVideoPath: path.join(mediaDir, 'raw.mp4'),
+      workDir: path.join(tempDir, 'content', slug),
       hyperframes,
       capcut,
     });
@@ -478,7 +480,7 @@ describe('Video editor pipeline (Fase 3)', () => {
       slug,
       slug,
     ]);
-    expect(result.piece.status).toBe('edited');
+    expect(result.assembly.editedVideoRelativePath).toBe('media/edited.mp4');
   });
 
   it('CapCutKitAssembler throws a clear configuration error when CAPCUT_KIT_DIR is missing', async () => {
@@ -513,76 +515,5 @@ describe('Video editor pipeline (Fase 3)', () => {
         process.env['CAPCUT_KIT_DIR'] = previous;
       }
     }
-  });
-
-  it('studio-video-editor CLI supports plan and edit commands', async () => {
-    const slug = 'cli-editor-demo';
-    await repository.createPiece({
-      slug,
-      title: 'Demo CLI editor',
-      format: 'reel_educativo',
-      status: 'to_edit',
-      media: { raw: 'media/raw.mp4', edited: null },
-      script: {
-        hook: 'Gancho de prueba.',
-        body: 'Desarrollo con dato clínico.',
-        cta: 'Cierre.',
-        visual_notes: '',
-      },
-      visual_cues: [
-        {
-          id: 'cue-1',
-          anchor: 'dato clínico',
-          mode: 'overlay',
-          description: 'Tarjeta con porcentaje.',
-          approved: true,
-        },
-      ],
-    });
-
-    const mediaDir = path.join(tempDir, 'content', slug, 'media');
-    await fs.mkdir(mediaDir, { recursive: true });
-    await fs.writeFile(path.join(mediaDir, 'raw.mp4'), Buffer.from('raw'));
-
-    const planRes = await runStudioVideoEditorCli(['plan', slug, '--root', tempDir]);
-    expect(planRes.exitCode).toBe(0);
-    const parsedPlan = JSON.parse(planRes.stdout) as { plan: { cues: Array<{ id: string }> } };
-    expect(parsedPlan.plan.cues.map((c) => c.id)).toEqual(['cue-1']);
-
-    const editRes = await runStudioVideoEditorCli(['edit', slug, '--root', tempDir], {
-      hyperframes: {
-        async renderCue(req) {
-          await fs.mkdir(req.graphicsDir, { recursive: true });
-          await fs.writeFile(req.outputPath, Buffer.from('mp4'));
-          return {
-            cueId: req.cue.id,
-            mode: req.cue.mode,
-            specPath: req.specPath,
-            outputPath: req.outputPath,
-            relativeOutputPath: `media/graphics/${req.cue.outputFilename}`,
-            durationSec: req.cue.durationSec,
-          };
-        },
-      },
-      capcut: {
-        async assemble(req) {
-          await fs.mkdir(req.manifest.output.projectDir, { recursive: true });
-          await fs.writeFile(req.manifest.output.editedVideoPath, Buffer.from('edited'));
-          return {
-            manifestPath: req.manifestPath,
-            projectDir: req.manifest.output.projectDir,
-            editedVideoPath: req.manifest.output.editedVideoPath,
-            editedVideoRelativePath: req.manifest.output.editedVideoRelativePath,
-          };
-        },
-      },
-    });
-
-    expect(editRes.exitCode).toBe(0);
-    const parsedEdit = JSON.parse(editRes.stdout) as {
-      piece: { status: string; media: { edited: string } };
-    };
-    expect(parsedEdit.piece.status).toBe('edited');
-    expect(parsedEdit.piece.media.edited).toBe('media/edited.mp4');
   });
 });

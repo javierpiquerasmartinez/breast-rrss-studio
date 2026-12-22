@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { buildServer } from '../src/server/app.js';
+import { parsePieceMarkdown } from '../src/shared/piece.js';
+import { createTestApp } from './helpers/test-server.js';
 
 describe('Piece Editor HTTP API (real Fastify + tempDir)', () => {
   let tempDir: string;
@@ -15,8 +16,8 @@ describe('Piece Editor HTTP API (real Fastify + tempDir)', () => {
     await fs.rm(tempDir, { recursive: true, force: true });
   });
 
-  it('returns 409 Conflict with latest server piece when file on disk changed since version was loaded', async () => {
-    const server = await buildServer({ rootDir: tempDir });
+  it('returns 409 Conflict with latest server piece when piece changed externally since version was loaded', async () => {
+    const { app: server, pieceStore } = await createTestApp();
     try {
       const createRes = await server.inject({
         method: 'POST',
@@ -38,14 +39,12 @@ describe('Piece Editor HTTP API (real Fastify + tempDir)', () => {
       expect(typeof created.version).toBe('string');
       expect(created.version.length).toBeGreaterThan(0);
 
-      // Simulate an external agent modifying piece.md directly on disk
-      const piecePath = path.join(tempDir, 'content', created.slug, 'piece.md');
-      const rawOnDisk = await fs.readFile(piecePath, 'utf-8');
-      const externallyModified = rawOnDisk.replace(
-        'Versión inicial del gancho.',
-        'Gancho actualizado por agente externo en disco.',
-      );
-      await fs.writeFile(piecePath, externallyModified, 'utf-8');
+      // Simulate an external agent modifying the piece in the cloud store
+      await pieceStore.updatePiece(created.slug, {
+        script: {
+          hook: 'Gancho actualizado por agente externo en disco.',
+        },
+      });
 
       // Attempt to save using the stale version loaded before the external edit
       const conflictRes = await server.inject({
@@ -70,10 +69,11 @@ describe('Piece Editor HTTP API (real Fastify + tempDir)', () => {
       });
       expect(conflictBody.current.version).not.toBe(created.version);
 
-      // Confirm disk was NOT overwritten
-      const diskAfterConflict = await fs.readFile(piecePath, 'utf-8');
-      expect(diskAfterConflict).toContain('Gancho actualizado por agente externo en disco.');
-      expect(diskAfterConflict).not.toContain('Gancho editado en la web.');
+      // Confirm store was NOT overwritten
+      const latestAfterConflict = await pieceStore.getPiece(created.slug);
+      expect(latestAfterConflict?.script.hook).toBe(
+        'Gancho actualizado por agente externo en disco.',
+      );
 
       // Explicit overwrite using the latest version succeeds
       const forceSaveRes = await server.inject({
@@ -96,7 +96,7 @@ describe('Piece Editor HTTP API (real Fastify + tempDir)', () => {
   });
 
   it('persists and round-trips script blocks, validated visual cues (overlay and fullscreen), scientific sources, and style_example', async () => {
-    const server = await buildServer({ rootDir: tempDir });
+    const { app: server } = await createTestApp();
     try {
       const createRes = await server.inject({
         method: 'POST',
@@ -169,19 +169,7 @@ describe('Piece Editor HTTP API (real Fastify + tempDir)', () => {
         },
       ]);
 
-      // Verify readable Markdown + YAML frontmatter on disk
-      const piecePath = path.join(tempDir, 'content', created.slug, 'piece.md');
-      const rawDisk = await fs.readFile(piecePath, 'utf-8');
-      expect(rawDisk).toContain('style_example: true');
-      expect(rawDisk).toContain('mode: overlay');
-      expect(rawDisk).toContain('mode: fullscreen');
-      expect(rawDisk).toContain('approved: true');
-      expect(rawDisk).toContain('## Gancho\n\n¿Si tengo mama densa me basta con una ecografía?');
-      expect(rawDisk).toContain('## Desarrollo\n\nLa mamografía detecta microcalcificaciones');
-      expect(rawDisk).toContain('## Cierre / CTA\n\nGuarda este vídeo para comentarlo');
-      expect(rawDisk).toContain('## Notas visuales\n\nMantener ritmo calmado');
-
-      // Verify GET round-trip from disk
+      // Verify GET round-trip from store
       const getRes = await server.inject({
         method: 'GET',
         url: `/api/pieces/${created.slug}`,
@@ -261,7 +249,10 @@ Comparte este vídeo.
       'utf-8',
     );
 
-    const server = await buildServer({ rootDir: tempDir });
+    const parsedLegacy = parsePieceMarkdown(
+      await fs.readFile(path.join(tempDir, 'content', 'legacy-cue-piece', 'piece.md'), 'utf-8'),
+    );
+    const { app: server } = await createTestApp({ initialPieces: [parsedLegacy] });
     try {
       const getRes = await server.inject({
         method: 'GET',

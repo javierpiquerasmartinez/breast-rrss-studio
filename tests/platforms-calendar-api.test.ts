@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { buildServer } from '../src/server/app.js';
+import { createTestApp } from './helpers/test-server.js';
 
 describe('Platforms & Editorial Calendar HTTP API (real Fastify + tempDir)', () => {
   let tempDir: string;
@@ -16,7 +16,7 @@ describe('Platforms & Editorial Calendar HTTP API (real Fastify + tempDir)', () 
   });
 
   it('updates each platform independently and preserves omitted fields in YAML frontmatter', async () => {
-    const server = await buildServer({ rootDir: tempDir });
+    const { app: server } = await createTestApp();
     try {
       const createRes = await server.inject({
         method: 'POST',
@@ -97,21 +97,19 @@ describe('Platforms & Editorial Calendar HTTP API (real Fastify + tempDir)', () 
         hashtags: ['#mamografia', '#radiologiamamaria'],
       });
 
-      // Verify persisted YAML frontmatter on disk
-      const rawDisk = await fs.readFile(
-        path.join(tempDir, 'content', slug, 'piece.md'),
-        'utf-8',
-      );
-      expect(rawDisk).toContain('scheduled_at: 2026-12-06');
-      expect(rawDisk).toContain('#radiologiamamaria');
-      expect(rawDisk).toContain('status: not_applicable');
+      // Verify persisted state via GET
+      const getRes = await server.inject({ method: 'GET', url: `/api/pieces/${slug}` });
+      expect(getRes.statusCode).toBe(200);
+      expect(getRes.json().piece.platforms.instagram.scheduled_at).toBe('2026-12-06');
+      expect(getRes.json().piece.platforms.instagram.hashtags).toContain('#radiologiamamaria');
+      expect(getRes.json().piece.platforms.tiktok.status).toBe('not_applicable');
     } finally {
       await server.close();
     }
   });
 
   it('automatically transitions Piece status to published when at least one platform is marked published while preserving remaining platforms', async () => {
-    const server = await buildServer({ rootDir: tempDir });
+    const { app: server } = await createTestApp();
     try {
       const createRes = await server.inject({
         method: 'POST',
@@ -177,20 +175,18 @@ describe('Platforms & Editorial Calendar HTTP API (real Fastify + tempDir)', () 
       });
       expect(publishedPiece.platforms.youtube.status).toBe('pending');
 
-      // Verify persisted on disk
-      const rawDisk = await fs.readFile(
-        path.join(tempDir, 'content', slug, 'piece.md'),
-        'utf-8',
-      );
-      expect(rawDisk).toContain('status: published');
-      expect(rawDisk).toContain('scheduled_at: 2026-12-04');
+      // Verify persisted state via GET
+      const getRes = await server.inject({ method: 'GET', url: `/api/pieces/${slug}` });
+      expect(getRes.statusCode).toBe(200);
+      expect(getRes.json().piece.status).toBe('published');
+      expect(getRes.json().piece.platforms.tiktok.scheduled_at).toBe('2026-12-04');
     } finally {
       await server.close();
     }
   });
 
   it('projects scheduled and published platform events via GET /api/calendar with filtering and excludes discarded/pending/not_applicable', async () => {
-    const server = await buildServer({ rootDir: tempDir });
+    const { app: server } = await createTestApp();
     try {
       // Piece 1: partially published (IG published on Dec 01, TT scheduled Dec 05, YT pending)
       await server.inject({

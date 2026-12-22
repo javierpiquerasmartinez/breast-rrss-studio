@@ -8,6 +8,7 @@ import type {
   UpdatePieceInput,
 } from '../shared/piece.js';
 import type { PieceListFilters } from '../shared/piece-filters.js';
+import { authorizedFetch } from './supabase.js';
 
 export class PieceConflictError extends Error {
   readonly current: Piece;
@@ -41,7 +42,7 @@ export async function fetchPieces(filters?: PieceListFilters): Promise<Piece[]> 
   }
 
   const query = params.toString();
-  const response = await fetch(query ? `/api/pieces?${query}` : '/api/pieces');
+  const response = await authorizedFetch(query ? `/api/pieces?${query}` : '/api/pieces');
   if (!response.ok) {
     throw new Error('No se pudieron cargar las piezas desde el servidor.');
   }
@@ -50,7 +51,7 @@ export async function fetchPieces(filters?: PieceListFilters): Promise<Piece[]> 
 }
 
 export async function fetchPiece(slug: string): Promise<Piece> {
-  const response = await fetch(`/api/pieces/${encodeURIComponent(slug)}`);
+  const response = await authorizedFetch(`/api/pieces/${encodeURIComponent(slug)}`);
   const data = (await response.json()) as { piece?: Piece; error?: string };
   if (!response.ok || !data.piece) {
     throw new Error(data.error ?? 'No se pudo cargar la pieza.');
@@ -61,7 +62,7 @@ export async function fetchPiece(slug: string): Promise<Piece> {
 export async function createPiece(
   input: Pick<CreatePieceInput, 'title' | 'format' | 'status'>,
 ): Promise<Piece> {
-  const response = await fetch('/api/pieces', {
+  const response = await authorizedFetch('/api/pieces', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
@@ -74,7 +75,7 @@ export async function createPiece(
 }
 
 export async function updatePiece(slug: string, patch: UpdatePieceInput): Promise<Piece> {
-  const response = await fetch(`/api/pieces/${encodeURIComponent(slug)}`, {
+  const response = await authorizedFetch(`/api/pieces/${encodeURIComponent(slug)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(patch),
@@ -87,7 +88,7 @@ export async function updatePiece(slug: string, patch: UpdatePieceInput): Promis
   };
   if (response.status === 409 && data.code === 'CONFLICT' && data.current) {
     throw new PieceConflictError(
-      data.error ?? 'La pieza fue modificada en disco mientras la editabas.',
+      data.error ?? 'La pieza fue modificada desde otro dispositivo o agente mientras la editabas.',
       data.current,
     );
   }
@@ -118,7 +119,7 @@ export async function fetchCalendarEvents(params?: {
   if (params?.to) search.set('to', params.to);
   if (params?.platform) search.set('platform', params.platform);
   const query = search.toString();
-  const response = await fetch(`/api/calendar${query ? `?${query}` : ''}`);
+  const response = await authorizedFetch(`/api/calendar${query ? `?${query}` : ''}`);
   if (!response.ok) {
     throw new Error('No se pudo cargar el Calendario Editorial.');
   }
@@ -126,36 +127,74 @@ export async function fetchCalendarEvents(params?: {
   return data.events;
 }
 
-export function getPieceMediaUrl(
+export async function fetchPieceMediaUrl(
   slug: string,
-  kind: 'raw' | 'edited',
-  cacheKey?: string,
-): string {
-  const base = `/api/pieces/${encodeURIComponent(slug)}/media/${kind}`;
-  return cacheKey ? `${base}?v=${encodeURIComponent(cacheKey)}` : base;
+  kind: 'raw' | 'edited' | 'thumbnail' | 'thumbnail_config',
+): Promise<string | null> {
+  const response = await authorizedFetch(
+    `/api/pieces/${encodeURIComponent(slug)}/media/${kind}/url`,
+  );
+  if (response.status === 404) {
+    return null;
+  }
+  const data = (await response.json()) as { url?: string; error?: string };
+  if (!response.ok || !data.url) {
+    throw new Error(data.error ?? 'No se pudo obtener la URL del archivo multimedia.');
+  }
+  return data.url;
 }
 
 export async function uploadRawVideo(slug: string, file: File): Promise<Piece> {
-  const response = await fetch(`/api/pieces/${encodeURIComponent(slug)}/media/raw`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': file.type || 'application/octet-stream',
-      'X-Filename': encodeURIComponent(file.name),
+  const presignRes = await authorizedFetch(
+    `/api/pieces/${encodeURIComponent(slug)}/media/raw/upload-url`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename: file.name,
+        contentType: file.type || 'application/octet-stream',
+      }),
     },
+  );
+  const presignData = (await presignRes.json()) as {
+    uploadUrl?: string;
+    objectKey?: string;
+    headers?: Record<string, string>;
+    error?: string;
+  };
+  if (!presignRes.ok || !presignData.uploadUrl || !presignData.objectKey) {
+    throw new Error(presignData.error ?? 'No se pudo preparar la subida del vídeo bruto.');
+  }
+
+  const putRes = await fetch(presignData.uploadUrl, {
+    method: 'PUT',
+    headers: presignData.headers ?? { 'Content-Type': file.type || 'application/octet-stream' },
     body: file,
   });
-  const data = (await response.json()) as { piece?: Piece; error?: string };
-  if (!response.ok || !data.piece) {
-    throw new Error(data.error ?? 'No se pudo subir el vídeo bruto.');
+  if (!putRes.ok) {
+    throw new Error('Error al subir el vídeo bruto a Cloudflare R2.');
   }
-  return data.piece;
+
+  const completeRes = await authorizedFetch(
+    `/api/pieces/${encodeURIComponent(slug)}/media/raw/complete`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ objectKey: presignData.objectKey }),
+    },
+  );
+  const completeData = (await completeRes.json()) as { piece?: Piece; error?: string };
+  if (!completeRes.ok || !completeData.piece) {
+    throw new Error(completeData.error ?? 'No se pudo vincular el vídeo bruto subido.');
+  }
+  return completeData.piece;
 }
 
 export async function deletePieceMedia(
   slug: string,
   kind: 'raw' | 'edited',
 ): Promise<Piece> {
-  const response = await fetch(
+  const response = await authorizedFetch(
     `/api/pieces/${encodeURIComponent(slug)}/media/${kind}`,
     {
       method: 'DELETE',

@@ -5,35 +5,33 @@ import type { AddressInfo } from 'node:net';
 import { test as base, expect } from '@playwright/test';
 import type { FastifyInstance } from 'fastify';
 import { buildServer } from '../src/server/app.js';
-import { PieceRepository } from '../src/server/piece-repository.js';
+import { allowAllAuthVerifier } from '../src/server/auth.js';
+import { InMemoryContextStore } from '../src/server/context-repository.js';
+import { InMemoryMediaStorage } from '../src/server/media-storage.js';
+import { InMemoryPieceStore } from '../src/server/piece-repository.js';
 import { parsePieceMarkdown, serializePieceMarkdown } from '../src/shared/piece.js';
 
 interface StudioFixture {
   app: FastifyInstance;
   baseUrl: string;
   tempDir: string;
-  repository: PieceRepository;
+  repository: InMemoryPieceStore;
 }
 
 const STATIC_DIR = path.resolve(process.cwd(), 'dist', 'web');
 
-async function seedWorkspace(tempDir: string): Promise<PieceRepository> {
-  const contextDir = path.join(tempDir, 'context');
-  await fs.mkdir(contextDir, { recursive: true });
+async function seedWorkspace(): Promise<{
+  repository: InMemoryPieceStore;
+  contextStore: InMemoryContextStore;
+}> {
+  const contextStore = new InMemoryContextStore({
+    'formatos.md':
+      '# Formatos editoriales\n\n- **Mito vs Evidencia**: desmentir creencias frecuentes con respaldo clínico.\n- **Educativo**: explicar conceptos de radiología mamaria de forma cercana.\n',
+    'estilo_y_tono.md':
+      '# Estilo y tono\n\nVoz cercana, empática y basada en evidencia científica.\n',
+  });
 
-  await fs.writeFile(
-    path.join(contextDir, 'formatos.md'),
-    '# Formatos editoriales\n\n- **Mito vs Evidencia**: desmentir creencias frecuentes con respaldo clínico.\n- **Educativo**: explicar conceptos de radiología mamaria de forma cercana.\n',
-    'utf-8',
-  );
-
-  await fs.writeFile(
-    path.join(contextDir, 'estilo_y_tono.md'),
-    '# Estilo y tono\n\nVoz cercana, empática y basada en evidencia científica.\n',
-    'utf-8',
-  );
-
-  const repository = new PieceRepository(tempDir);
+  const repository = new InMemoryPieceStore();
 
   await repository.createPiece({
     title: 'Mitos sobre la mamografía',
@@ -64,7 +62,7 @@ async function seedWorkspace(tempDir: string): Promise<PieceRepository> {
     status: 'edited',
   });
 
-  return repository;
+  return { repository, contextStore };
 }
 
 const test = base.extend<{ studio: StudioFixture }>({
@@ -76,9 +74,13 @@ const test = base.extend<{ studio: StudioFixture }>({
     });
 
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'breast-rrss-e2e-'));
-    const repository = await seedWorkspace(tempDir);
+    const { repository, contextStore } = await seedWorkspace();
     const app = await buildServer({
-      rootDir: tempDir,
+      pieceStore: repository,
+      contextStore,
+      mediaStorage: new InMemoryMediaStorage(),
+      authVerifier: allowAllAuthVerifier,
+      docsDir: path.resolve(process.cwd(), 'docs'),
       staticDir: STATIC_DIR,
     });
 

@@ -1,7 +1,7 @@
+import 'dotenv/config';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SlugSchema } from '../shared/piece.js';
-import { PieceRepository } from '../server/piece-repository.js';
 import type { CapCutAssembler } from '../video/capcut-adapter.js';
 import type { HyperFramesRenderer } from '../video/hyperframes-adapter.js';
 import { runVideoEditPipeline } from '../video/video-editor-pipeline.js';
@@ -10,6 +10,7 @@ import {
   buildVideoEditPlan,
   type AspectRatio,
 } from '../video/visual-plan.js';
+import { StudioApiClient } from './studio-api-client.js';
 
 export interface VideoEditorCliResult {
   exitCode: number;
@@ -19,15 +20,18 @@ export interface VideoEditorCliResult {
 
 export interface VideoEditorCliOptions {
   cwd?: string;
+  apiUrl?: string;
+  apiToken?: string;
+  fetchImpl?: typeof fetch;
   hyperframes?: HyperFramesRenderer;
   capcut?: CapCutAssembler;
 }
 
 const HELP_TEXT = `Uso: pnpm tsx src/cli/studio-video-editor.ts <comando> <slug> [opciones]
 
-Comandos:
-  plan <slug> [--aspect-ratio 9:16|16:9|1:1] [--fps <num>] [--allow-unapproved] [--root <dir>]
-  edit <slug> [--aspect-ratio 9:16|16:9|1:1] [--fps <num>] [--allow-unapproved] [--root <dir>]
+Comandos (conectados a la API cloud + Cloudflare R2 configurados en .env):
+  plan <slug> [--aspect-ratio 9:16|16:9|1:1] [--fps <num>] [--allow-unapproved]
+  edit <slug> [--aspect-ratio 9:16|16:9|1:1] [--fps <num>] [--allow-unapproved] [--cache-dir <dir>]
   help
 `;
 
@@ -116,17 +120,22 @@ export async function runStudioVideoEditorCli(
     }
 
     const slug = SlugSchema.parse(slugArg);
-    const rootDir = path.resolve(getStringFlag(flags, 'root') ?? options.cwd ?? process.cwd());
     const aspectRatio = parseAspectRatio(getStringFlag(flags, 'aspect-ratio'));
     const fps = parseFps(getStringFlag(flags, 'fps'));
     const allowUnapprovedCues = flags['allow-unapproved'] === true;
 
+    const client = new StudioApiClient({
+      apiUrl: getStringFlag(flags, 'api-url') ?? options.apiUrl,
+      apiToken: getStringFlag(flags, 'api-token') ?? options.apiToken,
+      fetchImpl: options.fetchImpl,
+    });
+
+    const piece = await client.getPiece(slug);
+    if (!piece) {
+      return { exitCode: 1, stdout: '', stderr: `Pieza no encontrada: ${slug}\n` };
+    }
+
     if (command === 'plan') {
-      const repository = new PieceRepository(rootDir);
-      const piece = await repository.getPiece(slug);
-      if (!piece) {
-        return { exitCode: 1, stdout: '', stderr: `Pieza no encontrada: ${slug}\n` };
-      }
       const plan = buildVideoEditPlan(piece, {
         aspectRatio,
         fps,
@@ -140,18 +149,48 @@ export async function runStudioVideoEditorCli(
     }
 
     if (command === 'edit') {
-      const result = await runVideoEditPipeline({
-        rootDir,
+      const baseCacheDir = path.resolve(
+        getStringFlag(flags, 'cache-dir') ??
+          path.join(options.cwd ?? process.cwd(), '.studio-cache'),
+      );
+      const workDir = path.join(baseCacheDir, slug);
+      const localMediaDir = path.join(workDir, 'media');
+
+      const { localPath: rawVideoPath } = await client.downloadMediaToFile(
         slug,
+        'raw',
+        localMediaDir,
+      );
+
+      const pipelineResult = await runVideoEditPipeline({
+        piece,
+        rawVideoPath,
+        workDir,
         aspectRatio,
         fps,
         allowUnapprovedCues,
         hyperframes: options.hyperframes,
         capcut: options.capcut,
       });
+
+      const uploaded = await client.uploadLocalMediaFile(
+        slug,
+        'edited',
+        pipelineResult.assembly.editedVideoPath,
+      );
+      const updatedPiece = await client.updatePiece(slug, { status: 'edited' });
+
       return {
         exitCode: 0,
-        stdout: `${JSON.stringify(result, null, 2)}\n`,
+        stdout: `${JSON.stringify(
+          {
+            ...pipelineResult,
+            piece: updatedPiece,
+            uploadedEditedKey: uploaded.objectKey,
+          },
+          null,
+          2,
+        )}\n`,
         stderr: '',
       };
     }

@@ -15,7 +15,7 @@ import {
   type TelegramMessage,
   type TelegramNotifier,
 } from '../automation/telegram-notifier.js';
-import { PieceRepository } from '../src/server/piece-repository.js';
+import { InMemoryPieceStore } from '../src/server/piece-repository.js';
 
 describe('daily radar pipeline', () => {
   let tempDir: string;
@@ -29,7 +29,7 @@ describe('daily radar pipeline', () => {
   });
 
   it('runs the researcher CLI, detects newly added radar news pieces, and sends a Telegram summary', async () => {
-    const repo = new PieceRepository(tempDir);
+    const repo = new InMemoryPieceStore();
 
     // Pre-existing pieces that must NOT be reported as new today
     await repo.createPiece({
@@ -103,6 +103,7 @@ describe('daily radar pipeline', () => {
     const studioUrl = 'https://mac-mini.tailnet.ts.net:3000';
     const result = await runDailyRadarPipeline({
       rootDir: tempDir,
+      pieceStore: repo,
       runner,
       notifier,
       studioUrl,
@@ -139,7 +140,7 @@ describe('daily radar pipeline', () => {
   });
 
   it('marks evergreen fallback clearly when no scientific news are found and ignores non-radar pieces', async () => {
-    const repo = new PieceRepository(tempDir);
+    const repo = new InMemoryPieceStore();
 
     const runner: AgentCliRunner = {
       async run() {
@@ -179,6 +180,7 @@ describe('daily radar pipeline', () => {
     const studioUrl = 'http://breast-studio.local:3000';
     const result = await runDailyRadarPipeline({
       rootDir: tempDir,
+      pieceStore: repo,
       runner,
       notifier,
       studioUrl,
@@ -217,6 +219,7 @@ describe('daily radar pipeline', () => {
     const studioUrl = 'http://mac-mini.local:3000';
     const result = await runDailyRadarPipeline({
       rootDir: tempDir,
+      pieceStore: new InMemoryPieceStore(),
       runner,
       notifier,
       studioUrl,
@@ -249,6 +252,7 @@ describe('daily radar pipeline', () => {
     await expect(
       runDailyRadarPipeline({
         rootDir: tempDir,
+        pieceStore: new InMemoryPieceStore(),
         runner: nonZeroRunner,
         notifier,
         studioUrl: 'http://localhost:3000',
@@ -265,6 +269,7 @@ describe('daily radar pipeline', () => {
     await expect(
       runDailyRadarPipeline({
         rootDir: tempDir,
+        pieceStore: new InMemoryPieceStore(),
         runner: throwingRunner,
         notifier,
         studioUrl: 'http://localhost:3000',

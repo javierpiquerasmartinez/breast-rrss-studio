@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { buildServer } from '../src/server/app.js';
+import { createTestApp } from './helpers/test-server.js';
 
 describe('Guide HTTP API (real Fastify + tempDir)', () => {
   let tempDir: string;
@@ -16,7 +16,7 @@ describe('Guide HTTP API (real Fastify + tempDir)', () => {
   });
 
   it('lists top-level markdown guide documents from docs/ in preferred order and ignores subfolders and non-markdown files', async () => {
-    const server = await buildServer({ rootDir: tempDir });
+    const { app: server } = await createTestApp({ docsDir: path.join(tempDir, 'docs') });
     try {
       const emptyRes = await server.inject({ method: 'GET', url: '/api/guide' });
       expect(emptyRes.statusCode).toBe(200);
@@ -87,7 +87,7 @@ describe('Guide HTTP API (real Fastify + tempDir)', () => {
     const markdown = '# Arquitectura\n\n```mermaid\nflowchart LR\n  A --> B\n```\n';
     await fs.writeFile(path.join(docsDir, 'architecture.md'), markdown, 'utf-8');
 
-    const server = await buildServer({ rootDir: tempDir });
+    const { app: server } = await createTestApp({ docsDir: path.join(tempDir, 'docs') });
     try {
       const res = await server.inject({
         method: 'GET',
@@ -123,7 +123,7 @@ describe('Guide HTTP API (real Fastify + tempDir)', () => {
     await fs.writeFile(path.join(docsDir, 'config.json'), '{"a":1}', 'utf-8');
     await fs.symlink(secretFile, path.join(docsDir, 'escape.md'));
 
-    const server = await buildServer({ rootDir: tempDir });
+    const { app: server } = await createTestApp({ docsDir: path.join(tempDir, 'docs') });
     try {
       const invalidUrls = [
         '/api/guide/..%2Fsecret.md',
@@ -167,7 +167,7 @@ describe('Guide HTTP API (real Fastify + tempDir)', () => {
   });
 
   it('serves the three real living documentation files from docs/ with Mermaid diagrams', async () => {
-    const server = await buildServer({ rootDir: process.cwd() });
+    const { app: server } = await createTestApp({ docsDir: path.resolve(process.cwd(), 'docs') });
     try {
       const listRes = await server.inject({ method: 'GET', url: '/api/guide' });
       expect(listRes.statusCode).toBe(200);
@@ -176,6 +176,7 @@ describe('Guide HTTP API (real Fastify + tempDir)', () => {
         'architecture.md',
         'agents-and-skills.md',
         'creator-playbook.md',
+        'migration-to-cloud.md',
       ]);
 
       for (const name of ['architecture.md', 'agents-and-skills.md', 'creator-playbook.md']) {

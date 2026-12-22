@@ -42,7 +42,7 @@ O para **Temas Evergreen**:
 
 > «Propón 3 Temas Evergreen sobre dudas frecuentes de pacientes antes de una mamografía o biopsia de mama y créalos en Radar.»
 
-3. El agente consultará únicamente las fuentes permitidas de `context/fuentes_cientificas.md`, comprobará el histórico y los temas en **Descartado**, y guardará las nuevas **Piezas** directamente en **Radar** (sin redactar guiones).
+3. El agente consultará únicamente las fuentes permitidas de `fuentes_cientificas.md` (en la **Base de Conocimiento** online), comprobará el histórico y los temas en **Descartado**, y guardará las nuevas **Piezas** directamente en **Radar** (sin redactar guiones).
 4. Vuelve a la aplicación web: verás aparecer las nuevas **Piezas** en **Radar** en tiempo real sin necesidad de recargar.
 
 ---
@@ -62,7 +62,7 @@ O para **Temas Evergreen**:
    - Usa la **vista de lectura limpia** para leer el texto en voz alta y comprobar que suena natural con tu forma de hablar.
 4. Cuando estés satisfecha con el **Guion**, mueve la **Pieza** a **Pendiente de grabar**.
 
-> **Nota sobre cambios simultáneos:** Si el agente actualiza una **Pieza** mientras tú la tienes abierta sin cambios locales, el editor se recarga automáticamente en vivo. Si tienes cambios sin guardar, la web muestra un aviso inmediato (y valida conflictos de versión al guardar) para que elijas entre recargar la versión de disco o conservar tus cambios locales.
+> **Nota sobre cambios simultáneos:** Si el agente actualiza una **Pieza** desde cualquiera de tus ordenadores mientras tú la tienes abierta sin cambios locales, el editor se recarga automáticamente en vivo mediante **Supabase Realtime**. Si tienes cambios sin guardar, la web muestra un aviso inmediato (y valida conflictos de versión al guardar) para que elijas entre recargar la versión en la nube o conservar tus cambios locales.
 
 ---
 
@@ -75,16 +75,16 @@ O para **Temas Evergreen**:
 1. En el **Tablero**, localiza la **Pieza** en la columna **Pendiente de grabar**.
 2. Abre el panel de medios de la **Pieza** (desde el botón **Vídeo** en el tablero o en la pestaña **Vídeo** del editor).
 3. Arrastra o selecciona el archivo de vídeo grabado (`.mp4`, `.mov`, `.webm`, `.mkv` o `.m4v`).
-4. El archivo se guarda en la carpeta local de la **Pieza** (`content/<slug>/media/`) y el estado cambia **automáticamente** a **Pendiente de editar**.
-5. Puedes reproducirlo y avanzar por la línea de tiempo directamente desde la web para verificar audio y encuadre.
+4. El archivo se sube directamente al almacenamiento privado en **Cloudflare R2** (`pieces/<slug>/raw.*`) y el estado cambia **automáticamente** a **Pendiente de editar**.
+5. Puedes reproducirlo y avanzar por la línea de tiempo directamente desde la web en cualquier dispositivo para verificar audio y encuadre.
 
 ### Opción B — Mediante Antigravity o Claude Code
 
-Si tienes el archivo en una carpeta local del Mac Mini, pídele al agente (activará `studio-pieces`):
+Si tienes el archivo en una carpeta local de tu Mac Mini o portátil, pídele al agente (activará `studio-pieces`):
 
 > «Vincula el vídeo `/ruta/al/video.mov` como vídeo bruto de la pieza `<slug>`.»
 
-El agente copiará el vídeo a `content/<slug>/media/raw.mov` y moverá automáticamente la **Pieza** a **Pendiente de editar**.
+El agente subirá el vídeo directamente a Cloudflare R2 y moverá automáticamente la **Pieza** a **Pendiente de editar**.
 
 ---
 
@@ -96,7 +96,7 @@ El agente copiará el vídeo a `content/<slug>/media/raw.mov` y moverá automát
 
 > «Edita el vídeo de la pieza `<slug>` generando los gráficos animados con HyperFrames y ensamblando el proyecto de CapCut.»
 
-2. El agente transcribirá tu vídeo bruto palabra a palabra (Whisper) para eliminar silencios y tomas repetidas, lo reencuadrará a formato vertical `9:16`, diseñará gráficos animados a medida con HyperFrames (citas con subrayado animado, diagramas SVG, *lower-thirds* con transparencia alfa) y subtítulos dinámicos palabra a palabra, aplicará zoom-in de énfasis y SFX sutiles, ensamblará el proyecto editable en CapCut (`capcut-kit`), renderizará `content/<slug>/media/edited.mp4` verificando fotogramas clave y pasará la **Pieza** automáticamente a **Editado**.
+2. El agente descargará el vídeo bruto desde Cloudflare R2 a una caché local temporal (`.studio-cache/<slug>/media/`), lo transcribirá palabra a palabra (Whisper) para eliminar silencios y tomas repetidas, lo reencuadrará a formato vertical `9:16`, diseñará gráficos animados a medida con HyperFrames y subtítulos dinámicos, ensamblará el proyecto editable en CapCut (`capcut-kit`), renderizará `edited.mp4`, lo subirá de vuelta a **Cloudflare R2** y pasará la **Pieza** automáticamente a **Editado**.
 3. Abre la **Pieza** en la app web para previsualizar el resultado (o abre el proyecto en CapCut si deseas hacer algún ajuste fino antes de publicar).
 
 ---
@@ -137,4 +137,4 @@ Si un **Guion** quedó exactamente con tu tono real, activa la opción **Ejemplo
 
 ### Aprendizaje transparente durante una sesión con el agente
 
-Si mientras corriges un **Guion** con el agente redactor repites una preferencia (por ejemplo, *"evita empezar con preguntas retóricas"* o *"usa siempre 'densidad mamaria' explicada con una metáfora sencilla"*), el agente te propondrá explícitamente añadir esa regla a `context/estilo_y_tono.md`. Solo la guardará si le das tu aprobación expresa.
+Si mientras corriges un **Guion** con el agente redactor repites una preferencia (por ejemplo, *"evita empezar con preguntas retóricas"* o *"usa siempre 'densidad mamaria' explicada con una metáfora sencilla"*), el agente te propondrá explícitamente añadir esa regla a `estilo_y_tono.md` (en la **Base de Conocimiento** online). Solo la guardará si le das tu aprobación expresa.

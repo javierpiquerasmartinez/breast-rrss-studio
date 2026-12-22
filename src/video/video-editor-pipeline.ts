@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Piece } from '../shared/piece.js';
-import { PieceNotFoundError, PieceRepository } from '../server/piece-repository.js';
 import {
   CapCutKitAssembler,
   type CapCutAssembler,
@@ -21,8 +20,9 @@ import {
 } from './visual-plan.js';
 
 export interface RunVideoEditPipelineInput {
-  rootDir: string;
-  slug: string;
+  piece: Piece;
+  rawVideoPath: string;
+  workDir: string;
   hyperframes?: HyperFramesRenderer;
   capcut?: CapCutAssembler;
   allowUnapprovedCues?: boolean;
@@ -40,12 +40,9 @@ export interface RunVideoEditPipelineResult {
 export async function runVideoEditPipeline(
   input: RunVideoEditPipelineInput,
 ): Promise<RunVideoEditPipelineResult> {
-  const rootDir = path.resolve(input.rootDir);
-  const repository = new PieceRepository(rootDir);
-  const piece = await repository.getPiece(input.slug);
-  if (!piece) {
-    throw new PieceNotFoundError(input.slug);
-  }
+  const { piece, rawVideoPath } = input;
+  const pieceDir = path.resolve(input.workDir);
+  const mediaDir = path.join(pieceDir, 'media');
 
   const plan = buildVideoEditPlan(piece, {
     aspectRatio: input.aspectRatio,
@@ -53,14 +50,13 @@ export async function runVideoEditPipeline(
     allowUnapprovedCues: input.allowUnapprovedCues,
   });
 
-  const pieceDir = path.join(rootDir, 'content', piece.slug);
-  const mediaDir = path.join(pieceDir, 'media');
-  const rawVideoPath = path.resolve(pieceDir, plan.rawVideoRelativePath);
-
   try {
     const stat = await fs.stat(rawVideoPath);
     if (!stat.isFile()) {
-      throw new MissingRawVideoError(piece.slug, `la ruta no es un archivo regular (${rawVideoPath})`);
+      throw new MissingRawVideoError(
+        piece.slug,
+        `la ruta no es un archivo regular (${rawVideoPath})`,
+      );
     }
   } catch (error) {
     if (error instanceof MissingRawVideoError) {
@@ -143,15 +139,8 @@ export async function runVideoEditPipeline(
     manifest,
   });
 
-  const updatedPiece = await repository.updatePiece(piece.slug, {
-    status: 'edited',
-    media: {
-      edited: assembly.editedVideoRelativePath,
-    },
-  });
-
   return {
-    piece: updatedPiece,
+    piece,
     plan,
     renderedGraphics,
     assembly,

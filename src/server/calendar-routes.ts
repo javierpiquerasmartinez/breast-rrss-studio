@@ -1,11 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import { CalendarQuerySchema, projectCalendarEvents } from '../shared/calendar.js';
-import type { PieceRepository } from './piece-repository.js';
+import type { PieceStore } from './piece-repository.js';
 
 export function registerCalendarRoutes(
   app: FastifyInstance,
-  repository: PieceRepository,
+  repository: PieceStore,
 ): void {
   app.get('/api/calendar', async (request, reply) => {
     try {

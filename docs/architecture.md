@@ -1,62 +1,55 @@
 # Arquitectura y topología del estudio
 
-**Breast RRSS Studio** es un espacio de trabajo editorial *local-first* basado exclusivamente en archivos Markdown con frontmatter YAML versionados en Git, sin base de datos y sin chat integrado (véase [ADR-0001](adr/0001-file-based-local-first-mac-mini-topology.md) y [ADR-0002](adr/0002-headless-agent-cli-for-automation.md)).
+**Breast RRSS Studio** es un espacio de trabajo editorial *cloud-first* sincronizado en tiempo real entre múltiples dispositivos (Mac Mini, portátil y móvil), respaldado por **Vercel Pro**, **Supabase** (Postgres + Auth + Realtime) y **Cloudflare R2** (véase [ADR-0003](adr/0003-cloud-first-vercel-supabase-r2-topology.md), que sustituye al antiguo [ADR-0001](adr/0001-file-based-local-first-mac-mini-topology.md)).
 
-Este diseño permite que la aplicación web visual y los agentes externos (Antigravity y Claude Code) lean y escriban sobre exactamente la misma fuente única de la verdad en disco.
+Este diseño permite que la aplicación web online y los agentes externos (Antigravity y Claude Code) ejecutados desde **cualquier ordenador** lean y escriban sobre exactamente la misma fuente única de verdad en la nube, sin depender del Mac Mini encendido ni sufrir conflictos de Git.
 
-## 1. Topología Mac Mini + MacBook Air
-
-El **Mac Mini** actúa como nodo único donde residen el repositorio Git, los archivos multimedia pesados, el servidor HTTP local (Fastify), la interfaz web (Vite + React) y la automatización programada. El **MacBook Air** (o el móvil) accede únicamente a través del navegador por red local (LAN) o Tailscale, evitando conflictos de Git multi-máquina y sincronización de vídeos pesados.
+## 1. Topología Cloud + Multi-dispositivo
 
 ```mermaid
 flowchart LR
-  subgraph MacBook["MacBook Air / Dispositivo secundario"]
+  subgraph Devices["Cualquier dispositivo (Mac Mini / Portátil / Móvil)"]
     Browser["Navegador web (Tablero, Guion, Calendario, Base de Conocimiento, Guía)"]
-  end
-
-  subgraph MacMini["Mac Mini (Nodo único principal)"]
-    Server["Servidor HTTP Fastify (API REST + Range vídeo + SSE)"]
-    Watcher["File Watcher (fs.watch)"]
-    CLI["CLI de Piezas (src/cli/studio-pieces.ts)"]
-    VideoCLI["CLI de vídeo (src/cli/studio-video-editor.ts + src/video/)"]
     Agents["Agentes externos (Antigravity / Claude Code)"]
-    Cron["Automatización launchd 07:00 (automation/)"]
-
-    subgraph Disk["Repositorio local en disco"]
-      Content["content/<slug>/piece.md (Markdown + YAML en Git)"]
-      Media["content/<slug>/media/ (Vídeos excluidos de Git)"]
-      Context["context/*.md (Base de Conocimiento)"]
-      Docs["docs/*.md (Documentación viva / Guía)"]
-    end
+    CLI["CLI de Piezas y Conocimiento (src/cli/studio-pieces.ts)"]
+    VideoCLI["CLI de vídeo local (src/cli/studio-video-editor.ts + .studio-cache/)"]
   end
 
-  Browser <-->|"HTTP / SSE por LAN o Tailscale"| Server
-  Server <--> Content
-  Server <--> Media
-  Server <--> Context
-  Server -->|"Solo lectura"| Docs
-  Watcher -->|"Observa cambios en disco"| Content
-  Watcher -->|"Notifica eventos SSE"| Server
+  subgraph Cloud["Plataforma Online (Vercel Pro + Supabase + Cloudflare R2)"]
+    Vercel["Vercel Pro (Frontend React + API Serverless /api/* + Cron keepalive)"]
+    SupabaseDB["Supabase Postgres (Piezas + Base de Conocimiento)"]
+    SupabaseAuth["Supabase Auth (Email/contraseña privado)"]
+    SupabaseRT["Supabase Realtime (Sincronización en vivo)"]
+    R2["Cloudflare R2 privado (raw.*, edited.*, thumbnail.*)"]
+  end
+
+  Browser <-->|"HTTPS + JWT Supabase"| Vercel
+  Browser <-->|"Auth"| SupabaseAuth
+  Browser <-->|"Eventos en vivo"| SupabaseRT
+  Browser <-->|"Subida PUT / Streaming GET directo (Presigned URLs)"| R2
+
   Agents -->|"Invocan skills"| CLI
-  Agents -->|"Invocan postproducción"| VideoCLI
-  CLI <-->|"Validación Zod (PieceSchema)"| Content
-  CLI -->|"Vincula vídeo bruto"| Media
-  VideoCLI <-->|"Lee Indicaciones Visuales / marca Editado"| Content
-  VideoCLI <-->|"Genera HyperFrames + proyecto CapCut"| Media
-  Agents -->|"Leen / proponen mejoras"| Context
-  Cron -->|"CLI headless (ADR-0002)"| Agents
+  Agents -->|"Invocan postproducción local"| VideoCLI
+  CLI <-->|"HTTPS + STUDIO_API_TOKEN"| Vercel
+  CLI -->|"Subida directa raw.* (Presigned PUT)"| R2
+  VideoCLI <-->|"Descarga raw / Sube edited (Presigned URLs)"| R2
+  VideoCLI <-->|"Lee Pieza / marca Editado"| Vercel
+
+  Vercel <-->|"Service Role Key"| SupabaseDB
+  Vercel -->|"Verifica JWT / Token"| SupabaseAuth
+  Vercel -->|"Emite Presigned URLs"| R2
+  SupabaseDB -->|"postgres_changes"| SupabaseRT
 ```
 
-## 2. Estructura de archivos en disco
+## 2. Almacenamiento y responsabilidades
 
-| Ruta | Propósito | Versionado en Git | Quién escribe |
+| Dato / Recurso | Dónde vive | Acceso y privacidad | Quién escribe |
 | --- | --- | --- | --- |
-| `content/<slug>/piece.md` | **Pieza** individual: frontmatter YAML (estado, formato, fuentes científicas, plataformas, medios) y cuerpo Markdown del **Guion** | Sí | App web y agentes (vía `studio-pieces.ts` / `studio-video-editor.ts`) |
-| `content/<slug>/media/` | Vídeos pesados (`raw.*` grabado a cámara, gráficos `graphics/`, proyecto CapCut y `edited.*` final) | No (`.gitignore`) | App web (subida / borrado) y agentes (`link-raw-video` / `studio-video-editor.ts`) |
-| `context/*.md` | **Base de Conocimiento** (`formatos.md`, `estilo_y_tono.md`, `fuentes_cientificas.md`, `disclaimers.md`, `ejemplos_aprobados/`) | Sí | Creadora (app web) y agente redactor (con confirmación explícita) |
-| `docs/*.md` | Documentación viva renderizada en la pestaña **Guía** (`architecture.md`, `agents-and-skills.md`, `creator-playbook.md`) | Sí | Desarrolladores y agentes al cambiar el sistema |
-| `automation/` | Pipeline diario *headless*, notificador unidireccional de Telegram y plantilla `launchd` | Sí | Desarrolladores y ejecución programada en Mac Mini |
-| `.agents/skills/` | Definiciones de skills compartidas por Antigravity y Claude Code | Sí | Desarrolladores y agentes |
+| **Piezas** (`pieces`) | Tabla Postgres en **Supabase** (`supabase/schema.sql`) | Privado (JWT Supabase o `STUDIO_API_TOKEN`) | App web y agentes (vía `studio-pieces.ts` / `studio-video-editor.ts`) |
+| **Base de Conocimiento** (`context_documents`) | Tabla Postgres en **Supabase** (`formatos.md`, `estilo_y_tono.md`, `fuentes_cientificas.md`, `disclaimers.md`, `ejemplos_aprobados/*`) | Privado (JWT Supabase o `STUDIO_API_TOKEN`) | Creadora (app web) y agentes (`studio-pieces context update` con confirmación explícita) |
+| Vídeos y **Miniaturas** (`raw.*`, `edited.*`, `thumbnail.png`, `thumbnail-config.json`) | Bucket privado en **Cloudflare R2** (`pieces/<slug>/*`) | Privado mediante *presigned URLs* temporales (sin acceso público directo) | App web (subida directa PUT a R2) y agentes (`link-raw-video` / `studio-video-editor.ts`) |
+| Caché de postproducción (`graphics/`, proyecto CapCut) | Disco local del Mac donde se edita (`.studio-cache/<slug>/media/`, excluido de Git) | Local al Mac de edición | `studio-video-editor.ts` (Whisper, HyperFrames, CapCut) |
+| Documentación viva (`docs/*.md`) | Repositorio Git empaquetado en el despliegue de Vercel | Solo lectura autenticada (`/api/guide`) | Desarrolladores y agentes al cambiar el sistema |
 
 ## 3. Ciclo de vida de la Pieza
 
@@ -71,8 +64,8 @@ stateDiagram-v2
   Borrador --> Pendiente_de_grabar: Creadora valida Guion e Indicaciones Visuales
   Borrador --> Descartado: Tema descartado
 
-  Pendiente_de_grabar --> Pendiente_de_editar: Subida web o link-raw-video (transición automática)
-  Pendiente_de_editar --> Editado: Montaje finalizado y revisado
+  Pendiente_de_grabar --> Pendiente_de_editar: Subida a R2 o link-raw-video (transición automática)
+  Pendiente_de_editar --> Editado: Montaje finalizado y subido a R2
   Editado --> Publicado: Primera plataforma marcada como publicado (transición automática)
 
   Descartado --> Radar: Restauración manual desde archivo
@@ -81,42 +74,43 @@ stateDiagram-v2
 
 ### Reglas de transición automática
 
-1. **Solo `Radar` en investigación:** el agente investigador (`studio-researcher`) y el pipeline diario (`automation/run-daily-radar.ts`) crean **Piezas** exclusivamente en estado **Radar** (`radar`), nunca en **Borrador** sin aprobación previa de la creadora.
-2. **Vídeo bruto → `Pendiente de editar`:** al subir un vídeo bruto desde la app web o vincularlo con `studio-pieces.ts link-raw-video`, la **Pieza** pasa automáticamente a **Pendiente de editar** (`to_edit`).
+1. **Solo `Radar` en investigación:** el agente investigador (`studio-researcher`) crea **Piezas** exclusivamente en estado **Radar** (`radar`), nunca en **Borrador** sin aprobación previa de la creadora.
+2. **Vídeo bruto → `Pendiente de editar`:** al completar la subida de un vídeo bruto a Cloudflare R2 desde la app web o con `studio-pieces.ts link-raw-video`, la **Pieza** pasa automáticamente a **Pendiente de editar** (`to_edit`).
 3. **Primera plataforma publicada → `Publicado`:** al marcar cualquiera de las plataformas (`instagram`, `tiktok` o `youtube`) en estado `publicado`, la **Pieza** pasa automáticamente a **Publicado** (`published`), manteniendo visibles en el **Calendario Editorial** el resto de plataformas pendientes o agendadas.
 
 ## 4. Flujo de datos y sincronización en vivo
 
-Cuando un agente externo (Antigravity o Claude Code) modifica una **Pieza** en disco, la aplicación web se actualiza automáticamente sin recargar la página. Para evitar sobrescrituras accidentales si la creadora estaba editando la misma **Pieza**, las escrituras usan control optimista de concurrencia.
+Cuando un agente externo (Antigravity o Claude Code) modifica una **Pieza** desde cualquier Mac, la API guarda en Supabase Postgres y **Supabase Realtime** notifica al instante a todas las pestañas abiertas sin recargar la página. Para evitar sobrescrituras accidentales si la creadora estaba editando la misma **Pieza**, las escrituras mantienen control optimista de concurrencia (`version`).
 
 ```mermaid
 sequenceDiagram
-  participant Creadora as Creadora (App web)
-  participant Fastify as Servidor Fastify
-  participant Disco as Disco (content/<slug>/piece.md)
+  participant Creadora as Creadora (App web en Vercel)
+  participant API as API Serverless (Vercel)
+  participant DB as Supabase Postgres + Realtime
   participant Agente as Agente (Antigravity / Claude Code)
 
-  Agente->>Disco: Actualiza piece.md vía CLI studio-pieces.ts
-  Disco-->>Fastify: Evento del File Watcher
-  Fastify-->>Creadora: Evento SSE (/api/events)
-  Creadora->>Fastify: GET /api/pieces (si no hay cambios sin guardar)
-  Fastify-->>Creadora: Estado actualizado en tiempo real
+  Agente->>API: PATCH /api/pieces/:slug (con STUDIO_API_TOKEN)
+  API->>DB: UPDATE pieces (valida Zod + recalcula version)
+  DB-->>Creadora: Evento Realtime (postgres_changes)
+  Creadora->>API: GET /api/pieces (si no hay cambios sin guardar)
+  API-->>Creadora: Estado actualizado en tiempo real
 
-  Note over Creadora,Disco: Control de conflictos al guardar desde la web
-  Creadora->>Fastify: PATCH /api/pieces/:slug (con version: hash SHA-256 del archivo)
-  alt El archivo no cambió en disco
-    Fastify->>Disco: Escribe piece.md validado con Zod
-    Fastify-->>Creadora: 200 OK (Pieza guardada)
-  else El archivo cambió externamente
-    Fastify-->>Creadora: 409 Conflict (versión actual en disco)
+  Note over Creadora,DB: Control de conflictos al guardar desde la web
+  Creadora->>API: PATCH /api/pieces/:slug (con JWT + version SHA-256)
+  alt La versión coincide en Postgres
+    API->>DB: UPDATE pieces WHERE slug = ... AND version = ...
+    API-->>Creadora: 200 OK (Pieza guardada)
+  else La Pieza cambió externamente
+    API-->>Creadora: 409 Conflict (versión actual en nube)
     Note right of Creadora: La interfaz ofrece recargar o conservar cambios locales
   end
 ```
 
 ## 5. Módulos técnicos principales
 
-- **Dominio compartido (`src/shared/`):** esquemas Zod (`PieceSchema`, filtros, **Base de Conocimiento**, **Guía**), máquina de estados y serialización bidireccional Markdown + YAML.
-- **Servidor HTTP (`src/server/`):** API REST de **Piezas**, proyección del **Calendario Editorial**, subida, borrado y streaming de vídeo con cabeceras HTTP `Range` (`206 Partial Content`), lectura/escritura de **Base de Conocimiento**, lectura segura de **Guía** y canal SSE (`fs.watch`).
-- **CLIs de agentes (`src/cli/studio-pieces.ts` y `src/cli/studio-video-editor.ts`):** puntos de entrada deterministas para gestionar **Piezas** y ejecutar la postproducción respetando exactamente las mismas reglas que la web.
-- **Motor de postproducción (`src/video/`):** planificador de **Indicaciones Visuales**, renderizador determinista HyperFrames y ensamblador de proyectos CapCut (`capcut-kit`).
-- **Aplicación web (`src/web/`):** vistas de Tablero Kanban, Editor de **Pieza** (**Guion** + **Indicaciones Visuales** + fuentes + vídeo + plataformas con sincronización SSE en vivo), **Calendario Editorial**, archivo de **Descartado**, **Base de Conocimiento** y pestaña **Guía** de solo lectura.
+- **Dominio compartido (`src/shared/`):** esquemas Zod (`PieceSchema`, filtros, **Base de Conocimiento**, **Guía**), máquina de estados y serialización Markdown + YAML (usada para cálculo de versión y migración).
+- **Servidor HTTP y adaptadores cloud (`src/server/` + `api/index.ts`):** API REST en Vercel Functions con autenticación dual (`Supabase Auth` JWT + `STUDIO_API_TOKEN`), repositorios `SupabasePieceStore` y `SupabaseContextStore`, almacenamiento privado `R2MediaStorage` con *presigned URLs*, cron keepalive (`/api/cron/keepalive`) y lectura de **Guía**.
+- **CLIs remotas de agentes (`src/cli/studio-api-client.ts`, `src/cli/studio-pieces.ts`, `src/cli/studio-video-editor.ts`):** clientes autenticados con `.env` (`STUDIO_API_URL` + `STUDIO_API_TOKEN`) para gestionar **Piezas**, **Base de Conocimiento** y vídeos en R2 desde cualquier Mac.
+- **Motor de postproducción local (`src/video/`):** descarga `raw` desde R2 a `.studio-cache/<slug>/media/`, ejecuta el planificador de **Indicaciones Visuales**, HyperFrames y CapCut (`capcut-kit`), y sube el `edited.mp4` final de vuelta a R2.
+- **Migración segura (`scripts/backup-local.ts`, `scripts/migrate-to-cloud.ts`):** copia de seguridad local y subida idempotente de todo el trabajo previo del Mac Mini a la nube (véase [migration-to-cloud.md](migration-to-cloud.md)).
+- **Aplicación web (`src/web/`):** acceso privado con Supabase Auth, Tablero, **Estudio de Pieza**, **Calendario Editorial**, archivo de **Descartado**, **Base de Conocimiento**, pestaña **Guía** y reproducción directa desde R2, sincronizada vía **Supabase Realtime**.

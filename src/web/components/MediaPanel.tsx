@@ -1,6 +1,6 @@
-import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { PIECE_STATUS_LABELS, type Piece } from '../../shared/piece.js';
-import { deletePieceMedia, getPieceMediaUrl, uploadRawVideo } from '../api.js';
+import { deletePieceMedia, fetchPieceMediaUrl, uploadRawVideo } from '../api.js';
 
 interface MediaPanelProps {
   piece: Piece;
@@ -12,8 +12,46 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [deletingKind, setDeletingKind] = useState<'raw' | 'edited' | null>(null);
+  const [rawUrl, setRawUrl] = useState<string | null>(null);
+  const [editedUrl, setEditedUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!piece.media.raw) {
+      setRawUrl(null);
+      return;
+    }
+    fetchPieceMediaUrl(piece.slug, 'raw')
+      .then((url) => {
+        if (active) setRawUrl(url);
+      })
+      .catch(() => {
+        if (active) setRawUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [piece.slug, piece.media.raw, piece.updated_at]);
+
+  useEffect(() => {
+    let active = true;
+    if (!piece.media.edited) {
+      setEditedUrl(null);
+      return;
+    }
+    fetchPieceMediaUrl(piece.slug, 'edited')
+      .then((url) => {
+        if (active) setEditedUrl(url);
+      })
+      .catch(() => {
+        if (active) setEditedUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [piece.slug, piece.media.edited, piece.updated_at]);
 
   async function handleFileUpload(file: File) {
     setError(null);
@@ -23,7 +61,7 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
       const updated = await uploadRawVideo(piece.slug, file);
       onPieceUpdated(updated);
       setSuccessMessage(
-        'Vídeo bruto guardado en local. La pieza ha pasado automáticamente a Pendiente de editar.',
+        'Vídeo bruto subido a la nube (Cloudflare R2). La pieza ha pasado automáticamente a Pendiente de editar.',
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al subir el vídeo bruto.');
@@ -41,12 +79,12 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
       onPieceUpdated(updated);
       setSuccessMessage(
         kind === 'raw'
-          ? 'Vídeo bruto eliminado de la carpeta local.'
-          : 'Vídeo editado eliminado de la carpeta local.',
+          ? 'Vídeo bruto eliminado de Cloudflare R2.'
+          : 'Vídeo editado eliminado de Cloudflare R2.',
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Error al eliminar el vídeo local.',
+        err instanceof Error ? err.message : 'Error al eliminar el vídeo.',
       );
     } finally {
       setDeletingKind(null);
@@ -107,13 +145,13 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
 
         <p className="media-dropzone-title">
           {isUploading
-            ? 'Subiendo vídeo bruto…'
+            ? 'Subiendo vídeo bruto a la nube…'
             : piece.media.raw
               ? 'Arrastra un nuevo vídeo bruto para reemplazar el actual'
               : 'Arrastra aquí el vídeo bruto grabado con tu móvil o cámara'}
         </p>
         <p className="media-dropzone-hint">
-          Se guarda en la carpeta local de medios (excluida de Git) y pasa la pieza a{' '}
+          Se sube directamente al almacenamiento privado en Cloudflare R2 y pasa la pieza a{' '}
           <strong>Pendiente de editar</strong>.
         </p>
 
@@ -123,7 +161,7 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
           disabled={isUploading}
           onClick={() => fileInputRef.current?.click()}
         >
-          {isUploading ? 'Guardando…' : 'Seleccionar vídeo bruto'}
+          {isUploading ? 'Subiendo…' : 'Seleccionar vídeo bruto'}
         </button>
       </div>
 
@@ -158,14 +196,16 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
               </div>
             )}
           </div>
-          {piece.media.raw ? (
+          {piece.media.raw && rawUrl ? (
             <video
               key={`raw-${piece.media.raw}-${piece.updated_at}`}
               className="media-video"
               controls
               preload="metadata"
-              src={getPieceMediaUrl(piece.slug, 'raw', piece.updated_at)}
+              src={rawUrl}
             />
+          ) : piece.media.raw ? (
+            <div className="media-empty">Cargando enlace seguro de vídeo…</div>
           ) : (
             <div className="media-empty">
               Aún no hay vídeo bruto vinculado a esta pieza.
@@ -191,14 +231,16 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
               </div>
             )}
           </div>
-          {piece.media.edited ? (
+          {piece.media.edited && editedUrl ? (
             <video
               key={`edited-${piece.media.edited}-${piece.updated_at}`}
               className="media-video"
               controls
               preload="metadata"
-              src={getPieceMediaUrl(piece.slug, 'edited', piece.updated_at)}
+              src={editedUrl}
             />
+          ) : piece.media.edited ? (
+            <div className="media-empty">Cargando enlace seguro de vídeo…</div>
           ) : (
             <div className="media-empty">
               Todavía no hay vídeo final editado disponible para previsualizar.

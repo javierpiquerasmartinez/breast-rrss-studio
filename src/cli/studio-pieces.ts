@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,8 +8,7 @@ import {
   SlugSchema,
   UpdatePieceInputSchema,
 } from '../shared/piece.js';
-import { ALLOWED_VIDEO_EXTENSIONS } from '../server/media-routes.js';
-import { PieceRepository } from '../server/piece-repository.js';
+import { StudioApiClient } from './studio-api-client.js';
 
 export interface CliResult {
   exitCode: number;
@@ -19,17 +19,26 @@ export interface CliResult {
 export interface CliOptions {
   cwd?: string;
   stdin?: string;
+  apiUrl?: string;
+  apiToken?: string;
+  fetchImpl?: typeof fetch;
 }
 
 const HELP_TEXT = `Uso: pnpm tsx src/cli/studio-pieces.ts <comando> [argumentos] [opciones]
 
-Comandos:
-  list [--status <estado>] [--style-examples] [--root <dir>]
-  get <slug> [--root <dir>]
-  create [--json <json> | --json-file <ruta> | --stdin] [--title <titulo>] [--format <formato>] [--status <estado>] [--slug <slug>] [--root <dir>]
-  update <slug> [--json <json> | --json-file <ruta> | --stdin] [--status <estado>] [--title <titulo>] [--format <formato>] [--style-example <true|false>] [--root <dir>]
-  discard <slug> [--root <dir>]
-  link-raw-video <slug> <ruta-video> [--root <dir>]
+Comandos de Piezas (contra la API cloud configurada en .env):
+  list [--status <estado>] [--style-examples]
+  get <slug>
+  create [--json <json> | --json-file <ruta> | --stdin] [--title <titulo>] [--format <formato>] [--status <estado>] [--slug <slug>]
+  update <slug> [--json <json> | --json-file <ruta> | --stdin] [--status <estado>] [--title <titulo>] [--format <formato>] [--style-example <true|false>]
+  discard <slug>
+  link-raw-video <slug> <ruta-video>
+
+Comandos de Base de Conocimiento:
+  context list
+  context get <nombre.md>
+  context update <nombre.md> (--content <texto> | --file <ruta> | --stdin) [--upsert]
+
   help
 `;
 
@@ -38,7 +47,7 @@ interface ParsedArgs {
   flags: Record<string, string | boolean>;
 }
 
-const BOOLEAN_FLAGS = new Set(['style-examples', 'stdin', 'help']);
+const BOOLEAN_FLAGS = new Set(['style-examples', 'stdin', 'upsert', 'help']);
 
 function parseArgs(argv: string[]): ParsedArgs {
   const positionals: string[] = [];
@@ -113,16 +122,76 @@ export async function runStudioPiecesCli(
       return { exitCode: 0, stdout: HELP_TEXT, stderr: '' };
     }
 
-    const rootDir = path.resolve(getStringFlag(flags, 'root') ?? options.cwd ?? process.cwd());
-    const repository = new PieceRepository(rootDir);
+    const client = new StudioApiClient({
+      apiUrl: getStringFlag(flags, 'api-url') ?? options.apiUrl,
+      apiToken: getStringFlag(flags, 'api-token') ?? options.apiToken,
+      fetchImpl: options.fetchImpl,
+    });
+
+    if (command === 'context') {
+      const subcommand = positionals[1];
+      if (subcommand === 'list') {
+        const documents = await client.listContext();
+        return {
+          exitCode: 0,
+          stdout: `${JSON.stringify({ documents }, null, 2)}\n`,
+          stderr: '',
+        };
+      }
+      if (subcommand === 'get') {
+        const name = positionals[2];
+        if (!name) {
+          return { exitCode: 1, stdout: '', stderr: 'Debes indicar el nombre del documento.\n' };
+        }
+        const document = await client.getContext(name);
+        if (!document) {
+          return { exitCode: 1, stdout: '', stderr: `Documento no encontrado: ${name}\n` };
+        }
+        return {
+          exitCode: 0,
+          stdout: `${JSON.stringify({ document }, null, 2)}\n`,
+          stderr: '',
+        };
+      }
+      if (subcommand === 'update') {
+        const name = positionals[2];
+        if (!name) {
+          return { exitCode: 1, stdout: '', stderr: 'Debes indicar el nombre del documento.\n' };
+        }
+        let content = getStringFlag(flags, 'content');
+        const fileFlag = getStringFlag(flags, 'file');
+        if (content === undefined && fileFlag) {
+          content = await fs.readFile(path.resolve(options.cwd ?? process.cwd(), fileFlag), 'utf-8');
+        } else if (content === undefined && flags['stdin'] === true) {
+          content = options.stdin ?? '';
+        }
+        if (content === undefined) {
+          return {
+            exitCode: 1,
+            stdout: '',
+            stderr: 'Debes indicar --content, --file o --stdin.\n',
+          };
+        }
+        const document = await client.updateContext(name, content, {
+          upsert: flags['upsert'] === true,
+        });
+        return {
+          exitCode: 0,
+          stdout: `${JSON.stringify({ document }, null, 2)}\n`,
+          stderr: '',
+        };
+      }
+      return {
+        exitCode: 1,
+        stdout: '',
+        stderr: `Subcomando de context desconocido: ${subcommand ?? '(vacío)'}\n${HELP_TEXT}`,
+      };
+    }
 
     if (command === 'list') {
-      let pieces = await repository.listPieces();
       const statusFlag = getStringFlag(flags, 'status');
-      if (statusFlag !== undefined) {
-        const validStatus = PieceStatusSchema.parse(statusFlag);
-        pieces = pieces.filter((piece) => piece.status === validStatus);
-      }
+      const validStatus = statusFlag !== undefined ? PieceStatusSchema.parse(statusFlag) : undefined;
+      let pieces = await client.listPieces({ status: validStatus, includeDiscarded: true });
       if (flags['style-examples'] === true) {
         pieces = pieces.filter((piece) => piece.style_example);
       }
@@ -139,7 +208,7 @@ export async function runStudioPiecesCli(
         return { exitCode: 1, stdout: '', stderr: 'Debes indicar el slug de la pieza.\n' };
       }
       const slug = SlugSchema.parse(slugArg);
-      const piece = await repository.getPiece(slug);
+      const piece = await client.getPiece(slug);
       if (!piece) {
         return { exitCode: 1, stdout: '', stderr: `Pieza no encontrada: ${slug}\n` };
       }
@@ -163,7 +232,7 @@ export async function runStudioPiecesCli(
       if (slugFlag !== undefined) payload['slug'] = slugFlag;
 
       const parsedInput = CreatePieceInputSchema.parse(payload);
-      const piece = await repository.createPiece(parsedInput);
+      const piece = await client.createPiece(parsedInput);
       return {
         exitCode: 0,
         stdout: `${JSON.stringify({ piece }, null, 2)}\n`,
@@ -194,7 +263,7 @@ export async function runStudioPiecesCli(
       }
 
       const parsedPatch = UpdatePieceInputSchema.parse(payload);
-      const piece = await repository.updatePiece(slug, parsedPatch);
+      const piece = await client.updatePiece(slug, parsedPatch);
       return {
         exitCode: 0,
         stdout: `${JSON.stringify({ piece }, null, 2)}\n`,
@@ -208,7 +277,7 @@ export async function runStudioPiecesCli(
         return { exitCode: 1, stdout: '', stderr: 'Debes indicar el slug de la pieza.\n' };
       }
       const slug = SlugSchema.parse(slugArg);
-      const piece = await repository.updatePiece(slug, { status: 'discarded' });
+      const piece = await client.updatePiece(slug, { status: 'discarded' });
       return {
         exitCode: 0,
         stdout: `${JSON.stringify({ piece }, null, 2)}\n`,
@@ -227,55 +296,12 @@ export async function runStudioPiecesCli(
         };
       }
       const slug = SlugSchema.parse(slugArg);
-      const existing = await repository.getPiece(slug);
-      if (!existing) {
-        return { exitCode: 1, stdout: '', stderr: `Pieza no encontrada: ${slug}\n` };
-      }
-
       const resolvedSource = path.resolve(options.cwd ?? process.cwd(), sourceArg);
-      const ext = path.extname(resolvedSource).toLowerCase();
-      if (!ALLOWED_VIDEO_EXTENSIONS.has(ext)) {
-        return {
-          exitCode: 1,
-          stdout: '',
-          stderr: `Extensión de vídeo no soportada (${ext || 'sin extensión'}). Usa: ${[...ALLOWED_VIDEO_EXTENSIONS].join(', ')}\n`,
-        };
-      }
-
-      const stat = await fs.stat(resolvedSource);
-      if (!stat.isFile()) {
-        return {
-          exitCode: 1,
-          stdout: '',
-          stderr: `La ruta indicada no es un archivo regular: ${resolvedSource}\n`,
-        };
-      }
-      if (stat.size === 0) {
-        return {
-          exitCode: 1,
-          stdout: '',
-          stderr: 'El archivo de vídeo está vacío.\n',
-        };
-      }
-
-      const mediaDir = path.join(rootDir, 'content', slug, 'media');
-      await fs.mkdir(mediaDir, { recursive: true });
-      const filename = `raw${ext}`;
-      const targetPath = path.join(mediaDir, filename);
-
-      if (path.resolve(resolvedSource) !== path.resolve(targetPath)) {
-        await fs.copyFile(resolvedSource, targetPath);
-      }
-
-      const relativeMediaPath = `media/${filename}`;
-      const piece = await repository.updatePiece(slug, {
-        status: 'to_edit',
-        media: { raw: relativeMediaPath },
-      });
+      const { piece, objectKey } = await client.uploadLocalMediaFile(slug, 'raw', resolvedSource);
 
       return {
         exitCode: 0,
-        stdout: `${JSON.stringify({ piece, copiedTo: targetPath }, null, 2)}\n`,
+        stdout: `${JSON.stringify({ piece, uploadedKey: objectKey }, null, 2)}\n`,
         stderr: '',
       };
     }

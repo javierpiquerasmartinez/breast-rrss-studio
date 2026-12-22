@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import type { PieceContentEvent } from '../shared/content-events.js';
 import {
   PIECE_STATUS_LABELS,
@@ -29,10 +30,15 @@ import { KnowledgeBaseView } from './components/KnowledgeBaseView.js';
 import { PieceEditor } from './components/PieceEditor.js';
 import { PiecePlatformsModal } from './components/PlatformsPanel.js';
 import { PieceMediaModal } from './components/MediaPanel.js';
+import { LoginScreen } from './components/LoginScreen.js';
+import { supabase } from './supabase.js';
 
 type ActiveView = 'board' | 'calendar' | 'discarded' | 'knowledge_base' | 'guide';
 
 export function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [bypassAuthForTestServer, setBypassAuthForTestServer] = useState(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [pieces, setPieces] = useState<Piece[]>([]);
   const [activeView, setActiveView] = useState<ActiveView>('board');
   const [selectedPlatformsSlug, setSelectedPlatformsSlug] = useState<string | null>(null);
@@ -61,6 +67,50 @@ export function App() {
 
   useEffect(() => {
     let active = true;
+    if (!supabase) {
+      fetch('/api/auth/me')
+        .then((res) => {
+          if (active && res.ok) setBypassAuthForTestServer(true);
+        })
+        .catch(() => {
+          // Leave login screen visible if server requires auth
+        })
+        .finally(() => {
+          if (active) setIsCheckingAuth(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        setSession(data.session ?? null);
+      })
+      .finally(() => {
+        if (active) setIsCheckingAuth(false);
+      });
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession ?? null);
+    });
+    return () => {
+      active = false;
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
+
+  const isAuthenticated = Boolean(session) || bypassAuthForTestServer;
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setPieces([]);
+      setIsLoading(false);
+      return;
+    }
+    let active = true;
+    setIsLoading(true);
     fetchPieces({ includeDiscarded: true })
       .then((loaded) => {
         if (!active) return;
@@ -77,7 +127,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAuthenticated]);
 
   const activePieces = useMemo(
     () => pieces.filter((piece) => piece.status !== 'discarded'),
@@ -106,6 +156,7 @@ export function App() {
   );
 
   const { status: liveStatus } = useContentEvents({
+    enabled: Boolean(session),
     onEvent: handleContentEvent,
   });
   const selectedMediaPiece =
@@ -228,6 +279,18 @@ export function App() {
     }
   }
 
+  if (isCheckingAuth) {
+    return (
+      <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+        <p>Comprobando sesión…</p>
+      </main>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <LoginScreen />;
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -311,7 +374,7 @@ export function App() {
         <div className="topbar-actions">
           <span
             className={`live-indicator live-${liveStatus}`}
-            title="Sincronización automática con archivos en disco"
+            title="Sincronización automática en tiempo real con la nube (Supabase Realtime)"
           >
             <span className="live-dot" aria-hidden="true" />
             {liveStatus === 'connected'
@@ -320,6 +383,16 @@ export function App() {
                 ? 'Reconectando…'
                 : 'Conectando…'}
           </span>
+          {supabase && session && (
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={() => void supabase?.auth.signOut()}
+              title={session.user.email ?? 'Cerrar sesión'}
+            >
+              Salir
+            </button>
+          )}
           <button
             type="button"
             className="btn-primary"
