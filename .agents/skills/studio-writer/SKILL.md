@@ -10,7 +10,7 @@ Transforma una **Pieza** en estado **Radar** (o una petición directa de **Tema 
 ## Pasos
 
 1. **Carga obligatoria de la Base de Conocimiento y ejemplos de estilo (desde la API remota)**
-   - Lista la **Base de Conocimiento** con `pnpm tsx src/cli/studio-pieces.ts context list` y lee con `context get <nombre>` los documentos `estilo_y_tono.md`, `formatos.md`, `disclaimers.md`, `fuentes_cientificas.md` y todos los documentos bajo `ejemplos_aprobados/`.
+   - Lista la **Base de Conocimiento** con `pnpm tsx src/cli/studio-pieces.ts context list` y lee con `context get <nombre>` los documentos `estilo_y_tono.md`, `formatos.md`, `disclaimers.md`, `fuentes_cientificas.md`, `guia_estilos_visual.md` (paleta de colores para las **Indicaciones Visuales**) y todos los documentos bajo `ejemplos_aprobados/`.
    - Lista las **Piezas** marcadas como ejemplo real de voz ejecutando:
      `pnpm tsx src/cli/studio-pieces.ts list --style-examples`
      Analiza su ritmo, longitud de frase, forma de abrir y cierres antes de redactar.
@@ -33,7 +33,7 @@ Transforma una **Pieza** en estado **Radar** (o una petición directa de **Tema 
      - `id`: identificador corto único (`cue-1`, `cue-2`, …).
      - `anchor`: frase literal exacta que aparece en `hook`, `body` o `cta`.
      - `mode`: `"overlay"` (recurso superpuesto sobre cámara: rótulos, cifras, categorías) o `"fullscreen"` (gráfico a pantalla completa de 2–4 s, dejando pausa natural al hablar).
-     - `description`: especificación clara del gráfico o texto en pantalla.
+     - `description`: especificación clara del gráfico o texto en pantalla. Si menciona colores, usa solo los de `guia_estilos_visual.md` (cobre, trigo, blanco, crema, grafito); nunca azules, verdes, rosas ni colores semáforo. El diseño del gráfico (tipografía, composición, animación) lo decide el editor.
      - `approved`: `false` (pendiente de validación de la creadora antes de grabar).
    - **Publicación por Plataforma (`platforms`):** redacta `copy` y `hashtags` adaptados para `instagram`, `tiktok` y `youtube`, incorporando siempre el disclaimer correspondiente de `disclaimers.md` y citando las fuentes en la descripción cuando aplique.
 

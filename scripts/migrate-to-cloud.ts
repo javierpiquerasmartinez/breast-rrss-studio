@@ -3,8 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StudioApiClient } from '../src/cli/studio-api-client.js';
-import { ALLOWED_VIDEO_EXTENSIONS } from '../src/server/media-routes.js';
-import { parsePieceMarkdown } from '../src/shared/piece.js';
+import { ALLOWED_COVER_EXTENSIONS, ALLOWED_VIDEO_EXTENSIONS } from '../src/server/media-routes.js';
+import { parsePieceMarkdown, type Piece } from '../src/shared/piece.js';
 
 export interface MigrationReport {
   contextUploaded: number;
@@ -37,7 +37,7 @@ async function listMarkdownRelativePaths(baseDir: string, currentDir = baseDir):
 }
 
 async function findPortableMediaFiles(mediaDir: string): Promise<
-  Array<{ kind: 'raw' | 'edited' | 'thumbnail' | 'thumbnail_config'; filePath: string }>
+  Array<{ kind: 'raw' | 'edited' | 'cover' | 'thumbnail' | 'thumbnail_config'; filePath: string }>
 > {
   let entries;
   try {
@@ -48,7 +48,7 @@ async function findPortableMediaFiles(mediaDir: string): Promise<
   }
 
   const found: Array<{
-    kind: 'raw' | 'edited' | 'thumbnail' | 'thumbnail_config';
+    kind: 'raw' | 'edited' | 'cover' | 'thumbnail' | 'thumbnail_config';
     filePath: string;
   }> = [];
 
@@ -62,6 +62,8 @@ async function findPortableMediaFiles(mediaDir: string): Promise<
       found.push({ kind: 'raw', filePath });
     } else if (base === 'edited' && ALLOWED_VIDEO_EXTENSIONS.has(ext)) {
       found.push({ kind: 'edited', filePath });
+    } else if (base === 'cover' && ALLOWED_COVER_EXTENSIONS.has(ext)) {
+      found.push({ kind: 'cover', filePath });
     } else if (entry.name.toLowerCase() === 'thumbnail.png') {
       found.push({ kind: 'thumbnail', filePath });
     } else if (entry.name.toLowerCase() === 'thumbnail-config.json') {
@@ -116,21 +118,26 @@ export async function migrateLocalToCloud(options: {
     throw error;
   }
 
+  // La API asigna `updated_at` al guardar: se migra de la Pieza más antigua a la más
+  // reciente para que el tablero conserve el orden que tenía en local.
+  const localPieces: Array<{ name: string; slugDir: string; piece: Piece }> = [];
   for (const entry of slugEntries) {
     if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
     const slugDir = path.join(contentDir, entry.name);
-    const pieceFile = path.join(slugDir, 'piece.md');
-
-    let rawMarkdown: string;
     try {
-      rawMarkdown = await fs.readFile(pieceFile, 'utf-8');
+      const rawMarkdown = await fs.readFile(path.join(slugDir, 'piece.md'), 'utf-8');
+      localPieces.push({ name: entry.name, slugDir, piece: parsePieceMarkdown(rawMarkdown) });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
-      throw error;
+      report.errors.push(
+        `piece ${entry.name}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
+  }
+  localPieces.sort((a, b) => Date.parse(a.piece.updated_at) - Date.parse(b.piece.updated_at));
 
+  for (const { name, slugDir, piece } of localPieces) {
     try {
-      const piece = parsePieceMarkdown(rawMarkdown);
       const existing = dryRun ? null : await client.getPiece(piece.slug);
 
       if (!existing) {
@@ -144,7 +151,7 @@ export async function migrateLocalToCloud(options: {
             sources: piece.sources,
             visual_cues: piece.visual_cues,
             platforms: piece.platforms,
-            media: { raw: null, edited: null },
+            media: { raw: null, edited: null, cover: null },
             script: piece.script,
           });
         }
@@ -189,7 +196,7 @@ export async function migrateLocalToCloud(options: {
       }
     } catch (error) {
       report.errors.push(
-        `piece ${entry.name}: ${error instanceof Error ? error.message : String(error)}`,
+        `piece ${name}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }

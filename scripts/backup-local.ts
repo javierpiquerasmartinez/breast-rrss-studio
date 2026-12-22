@@ -80,7 +80,7 @@ export async function createLocalBackup(options: {
     rel.endsWith('.md'),
   );
   const mediaCount = await countFilesMatching(path.join(backupDir, 'content'), (rel) =>
-    /\/media\/(raw\.|edited\.|thumbnail\.png|thumbnail-config\.json)/.test(rel),
+    /\/media\/(raw\.|edited\.|cover\.|thumbnail\.png|thumbnail-config\.json)/.test(rel),
   );
 
   const manifest = {

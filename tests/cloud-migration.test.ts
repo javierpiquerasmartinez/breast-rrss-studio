@@ -55,7 +55,7 @@ async function createFakeMacMiniRepo(): Promise<string> {
         tiktok: { status: 'pending', scheduled_at: null, published_at: null, copy: '', hashtags: [] },
         youtube: { status: 'pending', scheduled_at: null, published_at: null, copy: '', hashtags: [] },
       },
-      media: { raw: null, edited: null },
+      media: { raw: null, edited: null, cover: null },
       script: { hook: 'Gancho local', body: 'Desarrollo local', cta: 'CTA', visual_notes: '' },
     }),
     'utf-8',
@@ -80,13 +80,14 @@ async function createFakeMacMiniRepo(): Promise<string> {
         tiktok: { status: 'pending', scheduled_at: null, published_at: null, copy: '', hashtags: [] },
         youtube: { status: 'pending', scheduled_at: null, published_at: null, copy: '', hashtags: [] },
       },
-      media: { raw: 'media/raw.mov', edited: 'media/edited.mp4' },
+      media: { raw: 'media/raw.mov', edited: 'media/edited.mp4', cover: 'media/cover.jpg' },
       script: { hook: 'Gancho editado', body: 'Cuerpo editado', cta: 'Cierre', visual_notes: '' },
     }),
     'utf-8',
   );
   await fs.writeFile(path.join(dir, 'content', editedSlug, 'media', 'raw.mov'), Buffer.from('raw-mov-bytes'));
   await fs.writeFile(path.join(dir, 'content', editedSlug, 'media', 'edited.mp4'), Buffer.from('edited-mp4-bytes'));
+  await fs.writeFile(path.join(dir, 'content', editedSlug, 'media', 'cover.jpg'), Buffer.from('jpg-bytes'));
   await fs.writeFile(path.join(dir, 'content', editedSlug, 'media', 'thumbnail.png'), Buffer.from('png-bytes'));
 
   return dir;
@@ -99,7 +100,7 @@ describe('Local Backup and Idempotent Cloud Migration (Seam 4)', () => {
 
     expect(backup.piecesCount).toBe(2);
     expect(backup.contextCount).toBe(2);
-    expect(backup.mediaCount).toBe(3);
+    expect(backup.mediaCount).toBe(4);
 
     const backedUpScript = await fs.readFile(
       path.join(backup.backupDir, 'content', 'guion-en-progreso', 'piece.md'),
@@ -160,14 +161,20 @@ describe('Local Backup and Idempotent Cloud Migration (Seam 4)', () => {
     expect(report1.contextUploaded).toBe(2);
     expect(report1.piecesCreated).toBe(2);
     expect(report1.piecesUpdated).toBe(0);
-    expect(report1.mediaUploaded).toBe(3);
+    expect(report1.mediaUploaded).toBe(4);
     expect(report1.errors).toEqual([]);
 
     const editedPiece = await pieceStore.getPiece('pieza-ya-editada');
     expect(editedPiece?.status).toBe('edited'); // Did NOT regress to to_edit!
     expect(editedPiece?.media.raw).toBe('pieces/pieza-ya-editada/raw.mov');
     expect(editedPiece?.media.edited).toBe('pieces/pieza-ya-editada/edited.mp4');
+    expect(editedPiece?.media.cover).toBe('pieces/pieza-ya-editada/cover.jpg');
     expect(await mediaStorage.objectExists('pieces/pieza-ya-editada/thumbnail.png')).toBe(true);
+    // Migrates oldest first so the board keeps the local most-recent-first order
+    expect((await pieceStore.listPieces()).map((piece) => piece.slug)).toEqual([
+      'pieza-ya-editada',
+      'guion-en-progreso',
+    ]);
 
     const ctxDoc = await contextStore.getDocument('estilo_y_tono.md');
     expect(ctxDoc?.content).toContain('Voz real editada por la doctora');

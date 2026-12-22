@@ -5,6 +5,7 @@ import type { ContextDocument, ContextDocumentSummary } from '../shared/context.
 const PREFERRED_ORDER = [
   'formatos.md',
   'estilo_y_tono.md',
+  'guia_estilos_visual.md',
   'fuentes_cientificas.md',
   'disclaimers.md',
   'ejemplos_aprobados/README.md',

@@ -151,6 +151,29 @@ describe('Remote Agent CLIs (Seam 3)', () => {
     expect(linked.media.raw).toBe('pieces/crioablacion-en-mama/raw.mp4');
     expect(await harness.mediaStorage.objectExists('pieces/crioablacion-en-mama/raw.mp4')).toBe(true);
 
+    // 4. link-edited-video uploads the final cut to R2 and moves piece to edited
+    const editedRes = await runStudioPiecesCli(
+      ['link-edited-video', created.slug, localVideo],
+      cliEnv,
+    );
+    expect(editedRes.exitCode).toBe(0);
+    const edited = JSON.parse(editedRes.stdout).piece;
+    expect(edited.status).toBe('edited');
+    expect(edited.media.edited).toBe('pieces/crioablacion-en-mama/edited.mp4');
+
+    // 5. link-cover uploads the Portada without changing status and rejects other formats
+    const localCover = path.join(tmpDir, 'portada.jpeg');
+    await fs.writeFile(localCover, Buffer.from('fake-jpeg'));
+    const coverRes = await runStudioPiecesCli(['link-cover', created.slug, localCover], cliEnv);
+    expect(coverRes.exitCode).toBe(0);
+    const withCover = JSON.parse(coverRes.stdout).piece;
+    expect(withCover.status).toBe('edited');
+    expect(withCover.media.cover).toBe('pieces/crioablacion-en-mama/cover.jpg');
+
+    const badCover = await runStudioPiecesCli(['link-cover', created.slug, localVideo], cliEnv);
+    expect(badCover.exitCode).toBe(1);
+    expect(badCover.stderr).toContain('Extensión de portada');
+
     await harness.app.close();
   });
 
@@ -163,7 +186,7 @@ describe('Remote Agent CLIs (Seam 3)', () => {
       title: 'Vídeo demo',
       format: 'reel_educativo',
       status: 'to_edit',
-      media: { raw: 'pieces/video-demo/raw.mp4', edited: null },
+      media: { raw: 'pieces/video-demo/raw.mp4', edited: null, cover: null },
       visual_cues: [
         {
           id: 'cue-1',

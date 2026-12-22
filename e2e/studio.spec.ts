@@ -16,6 +16,7 @@ interface StudioFixture {
   baseUrl: string;
   tempDir: string;
   repository: InMemoryPieceStore;
+  mediaStorage: InMemoryMediaStorage;
 }
 
 const STATIC_DIR = path.resolve(process.cwd(), 'dist', 'web');
@@ -75,10 +76,11 @@ const test = base.extend<{ studio: StudioFixture }>({
 
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'breast-rrss-e2e-'));
     const { repository, contextStore } = await seedWorkspace();
+    const mediaStorage = new InMemoryMediaStorage();
     const app = await buildServer({
       pieceStore: repository,
       contextStore,
-      mediaStorage: new InMemoryMediaStorage(),
+      mediaStorage,
       authVerifier: allowAllAuthVerifier,
       docsDir: path.resolve(process.cwd(), 'docs'),
       staticDir: STATIC_DIR,
@@ -89,7 +91,7 @@ const test = base.extend<{ studio: StudioFixture }>({
     const baseUrl = `http://127.0.0.1:${address.port}`;
 
     try {
-      await use({ app, baseUrl, tempDir, repository });
+      await use({ app, baseUrl, tempDir, repository, mediaStorage });
     } finally {
       await app.close();
       await fs.rm(tempDir, { recursive: true, force: true });
@@ -290,7 +292,25 @@ test.describe('Breast RRSS Studio — E2E', () => {
       const mediaModal = page.getByRole('dialog', { name: 'Guía de ecografía mamaria' });
       await expect(mediaModal).toBeVisible();
 
-      await mediaModal.locator('input[type="file"]').setInputFiles({
+      // Simula Cloudflare R2: guarda el PUT firmado y sirve el GET firmado
+      await page.route('https://r2.test/**', async (route) => {
+        const request = route.request();
+        const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, PUT' };
+        const objectKey = decodeURIComponent(new URL(request.url()).pathname.split('/')[2] ?? '');
+        if (request.method() === 'PUT') {
+          studio.mediaStorage.putObject(
+            objectKey,
+            request.postDataBuffer() ?? Buffer.alloc(0),
+            request.headers()['content-type'] ?? 'application/octet-stream',
+          );
+          await route.fulfill({ status: 200, headers: cors });
+          return;
+        }
+        const stored = studio.mediaStorage.getObject(objectKey);
+        await route.fulfill({ status: stored ? 200 : 404, headers: cors, contentType: stored?.contentType, body: stored?.data });
+      });
+
+      await mediaModal.locator('input[type="file"][accept="video/*"]').setInputFiles({
         name: 'toma-bruta.mp4',
         mimeType: 'video/mp4',
         buffer: Buffer.from('fake-mp4-video-stream-for-e2e'),
@@ -298,9 +318,25 @@ test.describe('Breast RRSS Studio — E2E', () => {
 
       await expect(
         mediaModal.getByText(
-          'Vídeo bruto guardado en local. La pieza ha pasado automáticamente a Pendiente de editar.',
+          'Vídeo bruto subido a la nube (Cloudflare R2). La pieza ha pasado automáticamente a Pendiente de editar.',
         ),
       ).toBeVisible();
+      await expect(mediaModal.locator('.modal-subtitle')).toContainText('Pendiente de editar');
+
+      // Portada: se sube, se muestra y no cambia el estado
+      await mediaModal.getByLabel('Archivo de portada').setInputFiles({
+        name: 'portada.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+          'base64',
+        ),
+      });
+      const cover = mediaModal.getByRole('img', { name: /^Portada de/ });
+      await expect(cover).toBeVisible();
+      await expect
+        .poll(() => cover.evaluate((img) => (img as HTMLImageElement).naturalWidth))
+        .toBe(1);
       await expect(mediaModal.locator('.modal-subtitle')).toContainText('Pendiente de editar');
 
       await mediaModal.getByRole('button', { name: 'Cerrar panel de medios' }).click();

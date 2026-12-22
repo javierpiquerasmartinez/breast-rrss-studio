@@ -23,12 +23,29 @@ const VIDEO_EXT_TO_CONTENT_TYPE: Record<string, string> = {
 
 export const ALLOWED_VIDEO_EXTENSIONS = new Set(Object.keys(VIDEO_EXT_TO_CONTENT_TYPE));
 
-type MediaKind = 'raw' | 'edited' | 'thumbnail' | 'thumbnail_config';
+const IMAGE_CONTENT_TYPE_TO_EXT: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+};
+
+const IMAGE_EXT_TO_CONTENT_TYPE: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
+
+/** Extensiones admitidas para la Portada de una Pieza. */
+export const ALLOWED_COVER_EXTENSIONS = new Set(Object.keys(IMAGE_EXT_TO_CONTENT_TYPE));
+
+type MediaKind = 'raw' | 'edited' | 'cover' | 'thumbnail' | 'thumbnail_config';
 
 function parseMediaKind(value: string): MediaKind | null {
   if (
     value === 'raw' ||
     value === 'edited' ||
+    value === 'cover' ||
     value === 'thumbnail' ||
     value === 'thumbnail_config'
   ) {
@@ -67,17 +84,37 @@ function resolveVideoSpec(filename?: string, rawContentType?: string): {
   };
 }
 
+/** Devuelve la extensión normalizada (.jpeg -> .jpg) o null si el formato no está soportado. */
+function resolveCoverExtension(filename?: string, rawContentType?: string): string | null {
+  if (filename) {
+    const ext = path.extname(path.basename(filename)).toLowerCase();
+    if (ALLOWED_COVER_EXTENSIONS.has(ext)) {
+      return ext === '.jpeg' ? '.jpg' : ext;
+    }
+  }
+  const normalizedMime = rawContentType?.split(';')[0]?.trim().toLowerCase() ?? '';
+  return IMAGE_CONTENT_TYPE_TO_EXT[normalizedMime] ?? null;
+}
+
 function buildObjectKeyAndContentType(
   slug: string,
   kind: MediaKind,
   filename?: string,
   rawContentType?: string,
-): { objectKey: string; contentType: string } {
+): { objectKey: string; contentType: string } | null {
   if (kind === 'raw' || kind === 'edited') {
     const { ext, contentType } = resolveVideoSpec(filename, rawContentType);
     return {
       objectKey: `pieces/${slug}/${kind}${ext}`,
       contentType,
+    };
+  }
+  if (kind === 'cover') {
+    const ext = resolveCoverExtension(filename, rawContentType);
+    if (!ext) return null;
+    return {
+      objectKey: `pieces/${slug}/cover${ext}`,
+      contentType: IMAGE_EXT_TO_CONTENT_TYPE[ext] ?? 'image/jpeg',
     };
   }
   if (kind === 'thumbnail') {
@@ -100,6 +137,7 @@ function isObjectKeyAllowedForPiece(slug: string, kind: MediaKind, objectKey: st
   const file = objectKey.slice(prefix.length);
   if (kind === 'raw') return /^raw\.[a-z0-9]+$/i.test(file);
   if (kind === 'edited') return /^edited\.[a-z0-9]+$/i.test(file);
+  if (kind === 'cover') return /^cover\.(jpg|png|webp)$/.test(file);
   if (kind === 'thumbnail') return file === 'thumbnail.png';
   return file === 'thumbnail-config.json';
 }
@@ -126,7 +164,7 @@ export async function registerMediaRoutes(
       if (!kind) {
         return reply
           .status(400)
-          .send({ error: 'Tipo de medio no válido (usa raw, edited, thumbnail o thumbnail_config)' });
+          .send({ error: 'Tipo de medio no válido (usa raw, edited, cover, thumbnail o thumbnail_config)' });
       }
 
       const slug = parsedSlug.data;
@@ -148,12 +186,13 @@ export async function registerMediaRoutes(
         throw error;
       }
 
-      const { objectKey, contentType } = buildObjectKeyAndContentType(
-        slug,
-        kind,
-        body.filename,
-        body.contentType,
-      );
+      const target = buildObjectKeyAndContentType(slug, kind, body.filename, body.contentType);
+      if (!target) {
+        return reply
+          .status(415)
+          .send({ error: 'Formato de portada no soportado (usa JPG, PNG o WebP)' });
+      }
+      const { objectKey, contentType } = target;
       const presigned = await mediaStorage.createPresignedUploadUrl(objectKey, contentType);
 
       return reply.status(200).send({
@@ -177,7 +216,7 @@ export async function registerMediaRoutes(
       if (!kind) {
         return reply
           .status(400)
-          .send({ error: 'Tipo de medio no válido (usa raw, edited, thumbnail o thumbnail_config)' });
+          .send({ error: 'Tipo de medio no válido (usa raw, edited, cover, thumbnail o thumbnail_config)' });
       }
 
       const slug = parsedSlug.data;
@@ -224,6 +263,22 @@ export async function registerMediaRoutes(
         return reply.status(200).send({ piece: updated, objectKey: body.objectKey });
       }
 
+      if (kind === 'cover') {
+        // La Portada no cambia el estado editorial de la Pieza.
+        const updated = await repository.updatePiece(slug, {
+          media: { cover: body.objectKey },
+        });
+        const previous = piece.media.cover;
+        if (
+          previous &&
+          previous !== body.objectKey &&
+          isObjectKeyAllowedForPiece(slug, 'cover', previous)
+        ) {
+          await mediaStorage.deleteObject(previous);
+        }
+        return reply.status(200).send({ piece: updated, objectKey: body.objectKey });
+      }
+
       return reply.status(200).send({ piece, objectKey: body.objectKey });
     },
   );
@@ -239,7 +294,7 @@ export async function registerMediaRoutes(
       if (!kind) {
         return reply
           .status(400)
-          .send({ error: 'Tipo de medio no válido (usa raw, edited, thumbnail o thumbnail_config)' });
+          .send({ error: 'Tipo de medio no válido (usa raw, edited, cover, thumbnail o thumbnail_config)' });
       }
 
       const slug = parsedSlug.data;
@@ -249,7 +304,7 @@ export async function registerMediaRoutes(
       }
 
       let objectKey: string | null = null;
-      if (kind === 'raw' || kind === 'edited') {
+      if (kind === 'raw' || kind === 'edited' || kind === 'cover') {
         objectKey = piece.media[kind];
       } else if (kind === 'thumbnail') {
         const key = `pieces/${slug}/thumbnail.png`;
@@ -280,8 +335,8 @@ export async function registerMediaRoutes(
         return reply.status(400).send({ error: 'Slug de pieza no válido' });
       }
       const kind = parseMediaKind(request.params.kind);
-      if (!kind || (kind !== 'raw' && kind !== 'edited')) {
-        return reply.status(400).send({ error: 'Tipo de medio no válido (usa raw o edited)' });
+      if (!kind || (kind !== 'raw' && kind !== 'edited' && kind !== 'cover')) {
+        return reply.status(400).send({ error: 'Tipo de medio no válido (usa raw, edited o cover)' });
       }
 
       const slug = parsedSlug.data;
@@ -292,7 +347,9 @@ export async function registerMediaRoutes(
 
       const objectKey = piece.media[kind];
       if (!objectKey) {
-        return reply.status(404).send({ error: 'No hay archivo de vídeo vinculado' });
+        return reply.status(404).send({
+          error: kind === 'cover' ? 'No hay portada vinculada' : 'No hay archivo de vídeo vinculado',
+        });
       }
 
       const url = await mediaStorage.createPresignedDownloadUrl(objectKey);
@@ -311,7 +368,7 @@ export async function registerMediaRoutes(
       if (!kind) {
         return reply
           .status(400)
-          .send({ error: 'Tipo de medio no válido (usa raw, edited, thumbnail o thumbnail_config)' });
+          .send({ error: 'Tipo de medio no válido (usa raw, edited, cover, thumbnail o thumbnail_config)' });
       }
 
       const slug = parsedSlug.data;
@@ -334,13 +391,15 @@ export async function registerMediaRoutes(
 
       const objectKey = piece.media[kind];
       if (!objectKey) {
-        return reply.status(404).send({ error: 'No hay archivo de vídeo vinculado' });
+        return reply.status(404).send({
+          error: kind === 'cover' ? 'No hay portada vinculada' : 'No hay archivo de vídeo vinculado',
+        });
       }
 
       await mediaStorage.deleteObject(objectKey);
 
       const updated = await repository.updatePiece(slug, {
-        media: kind === 'raw' ? { raw: null } : { edited: null },
+        media: { [kind]: null },
       });
 
       return reply.status(200).send({ piece: updated });

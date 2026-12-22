@@ -806,6 +806,17 @@ body {
   background: #14171c;
 }
 
+.media-cover {
+  display: block;
+  height: 360px;
+  max-width: 100%;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  margin: 0 auto;
+  border-radius: var(--radius-sm);
+  background: #14171c;
+}
+
 .media-empty {
   flex: 1;
   min-height: 112px;

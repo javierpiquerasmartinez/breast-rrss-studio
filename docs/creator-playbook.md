@@ -96,8 +96,9 @@ El agente subirá el vídeo directamente a Cloudflare R2 y moverá automáticame
 
 > «Edita el vídeo de la pieza `<slug>` generando los gráficos animados con HyperFrames y ensamblando el proyecto de CapCut.»
 
-2. El agente descargará el vídeo bruto desde Cloudflare R2 a una caché local temporal (`.studio-cache/<slug>/media/`), lo transcribirá palabra a palabra (Whisper) para eliminar silencios y tomas repetidas, lo reencuadrará a formato vertical `9:16`, diseñará gráficos animados a medida con HyperFrames y subtítulos dinámicos, ensamblará el proyecto editable en CapCut (`capcut-kit`), renderizará `edited.mp4`, lo subirá de vuelta a **Cloudflare R2** y pasará la **Pieza** automáticamente a **Editado**.
+2. El agente descargará el vídeo bruto desde Cloudflare R2 a una caché local temporal (`.studio-cache/<slug>/media/`), lo transcribirá palabra a palabra (Whisper) para eliminar silencios y tomas repetidas, lo reencuadrará a formato vertical `9:16`, diseñará gráficos animados a medida con HyperFrames y subtítulos dinámicos con tu paleta de colores (`guia_estilos_visual.md` de la **Base de Conocimiento**), ensamblará el proyecto editable en CapCut (`capcut-kit`), renderizará `edited.mp4`, lo subirá de vuelta a **Cloudflare R2** y pasará la **Pieza** automáticamente a **Editado**.
 3. Abre la **Pieza** en la app web para previsualizar el resultado (o abre el proyecto en CapCut si deseas hacer algún ajuste fino antes de publicar).
+4. **Portada:** pídele al agente una portada o sube tu propia imagen `9:16` (JPG, PNG o WebP) desde la tarjeta **Portada** de la pestaña **Vídeo**. El agente la vincula con `studio-pieces.ts link-cover <slug> <ruta-imagen>`. Subir o cambiar la portada **no** cambia el estado de la **Pieza**.
 
 ---
 

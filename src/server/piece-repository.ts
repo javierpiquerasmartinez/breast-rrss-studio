@@ -122,6 +122,7 @@ function buildNewPiece(slug: string, input: CreatePieceInput, now: string): Piec
     media: {
       raw: input.media?.raw ?? null,
       edited: input.media?.edited ?? null,
+      cover: input.media?.cover ?? null,
     },
     script: {
       hook: input.script?.hook ?? '',
@@ -177,6 +178,7 @@ export function applyPiecePatch(existing: Piece, patch: UpdatePieceInput, now: s
       ? {
           raw: patch.media.raw !== undefined ? patch.media.raw : existing.media.raw,
           edited: patch.media.edited !== undefined ? patch.media.edited : existing.media.edited,
+          cover: patch.media.cover !== undefined ? patch.media.cover : existing.media.cover,
         }
       : existing.media,
     script: patch.script

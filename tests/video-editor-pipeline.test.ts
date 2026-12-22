@@ -42,7 +42,7 @@ describe('Video editor pipeline (Fase 3)', () => {
       title: 'Qué significa tener mama densa en tu mamografía',
       format: 'reel_educativo',
       status: 'to_edit',
-      media: { raw: 'media/raw.mp4', edited: null },
+      media: { raw: 'media/raw.mp4', edited: null, cover: null },
       script: {
         hook: 'Si en tu informe pone mama densa, esto es lo que significa realmente.',
         body: 'La densidad mamaria se clasifica en cuatro categorías de la A a la D. En las categorías C y D el tejido fibroglandular puede ocultar pequeñas lesiones.',
@@ -119,7 +119,7 @@ describe('Video editor pipeline (Fase 3)', () => {
       title: 'Pieza sin vídeo bruto',
       format: 'reel_educativo',
       status: 'to_edit',
-      media: { raw: null, edited: null },
+      media: { raw: null, edited: null, cover: null },
     });
 
     expect(() => buildVideoEditPlan(piece)).toThrow(MissingRawVideoError);
@@ -132,7 +132,7 @@ describe('Video editor pipeline (Fase 3)', () => {
       title: 'Ecografía o mamografía: por qué no se sustituyen',
       format: 'mito_vs_realidad',
       status: 'to_edit',
-      media: { raw: 'media/raw.mp4', edited: null },
+      media: { raw: 'media/raw.mp4', edited: null, cover: null },
       script: {
         hook: 'La ecografía no sustituye a la mamografía en el cribado.',
         body: 'Cada prueba ve cosas distintas. La mamografía detecta microcalcificaciones muy precoces y la ecografía complementa en mamas densas.',
@@ -267,7 +267,7 @@ describe('Video editor pipeline (Fase 3)', () => {
       title: 'Pieza con ruta raw inexistente',
       format: 'reel_educativo',
       status: 'to_edit',
-      media: { raw: 'media/raw.mp4', edited: null },
+      media: { raw: 'media/raw.mp4', edited: null, cover: null },
     });
 
     const unusedHyperframes: HyperFramesRenderer = {
@@ -300,7 +300,7 @@ describe('Video editor pipeline (Fase 3)', () => {
       title: 'Pieza con cue sin aprobar',
       format: 'reel_educativo',
       status: 'to_edit',
-      media: { raw: 'media/raw.mp4', edited: null },
+      media: { raw: 'media/raw.mp4', edited: null, cover: null },
       script: {
         hook: 'Primera frase del gancho.',
         body: 'Cuerpo principal.',
@@ -370,7 +370,7 @@ describe('Video editor pipeline (Fase 3)', () => {
       title: 'Prueba de adaptador HyperFrames',
       format: 'reel_educativo',
       status: 'to_edit',
-      media: { raw: 'media/raw.mp4', edited: null },
+      media: { raw: 'media/raw.mp4', edited: null, cover: null },
       script: {
         hook: 'Primer bloque con rótulo.',
         body: 'Segundo bloque con diagrama completo.',

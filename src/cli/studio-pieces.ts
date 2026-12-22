@@ -33,6 +33,8 @@ Comandos de Piezas (contra la API cloud configurada en .env):
   update <slug> [--json <json> | --json-file <ruta> | --stdin] [--status <estado>] [--title <titulo>] [--format <formato>] [--style-example <true|false>]
   discard <slug>
   link-raw-video <slug> <ruta-video>
+  link-edited-video <slug> <ruta-video>
+  link-cover <slug> <ruta-imagen>
 
 Comandos de Base de Conocimiento:
   context list
@@ -298,6 +300,41 @@ export async function runStudioPiecesCli(
       const slug = SlugSchema.parse(slugArg);
       const resolvedSource = path.resolve(options.cwd ?? process.cwd(), sourceArg);
       const { piece, objectKey } = await client.uploadLocalMediaFile(slug, 'raw', resolvedSource);
+
+      return {
+        exitCode: 0,
+        stdout: `${JSON.stringify({ piece, uploadedKey: objectKey }, null, 2)}\n`,
+        stderr: '',
+      };
+    }
+
+    if (command === 'link-edited-video') {
+      const slugArg = positionals[1];
+      const sourceArg = positionals[2];
+      if (!slugArg || !sourceArg) {
+        return { exitCode: 1, stdout: '', stderr: 'Uso: link-edited-video <slug> <ruta-video>\n' };
+      }
+      const slug = SlugSchema.parse(slugArg);
+      const resolvedSource = path.resolve(options.cwd ?? process.cwd(), sourceArg);
+      const { objectKey } = await client.uploadLocalMediaFile(slug, 'edited', resolvedSource);
+      const piece = await client.updatePiece(slug, { status: 'edited' });
+
+      return {
+        exitCode: 0,
+        stdout: `${JSON.stringify({ piece, uploadedKey: objectKey }, null, 2)}\n`,
+        stderr: '',
+      };
+    }
+
+    if (command === 'link-cover') {
+      const slugArg = positionals[1];
+      const sourceArg = positionals[2];
+      if (!slugArg || !sourceArg) {
+        return { exitCode: 1, stdout: '', stderr: 'Uso: link-cover <slug> <ruta-imagen>\n' };
+      }
+      const slug = SlugSchema.parse(slugArg);
+      const resolvedSource = path.resolve(options.cwd ?? process.cwd(), sourceArg);
+      const { piece, objectKey } = await client.uploadLocalMediaFile(slug, 'cover', resolvedSource);
 
       return {
         exitCode: 0,

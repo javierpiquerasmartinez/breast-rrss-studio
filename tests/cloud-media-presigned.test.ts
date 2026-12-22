@@ -129,4 +129,61 @@ describe('Cloud Media Presigned Flow (Seam 2)', () => {
 
     await app.close();
   });
+
+  it('uploads, serves, replaces and deletes a cover without changing the piece status', async () => {
+    const pieceStore = new InMemoryPieceStore();
+    const mediaStorage = new InMemoryMediaStorage();
+    const app = await buildServer({
+      pieceStore,
+      contextStore: new InMemoryContextStore(),
+      mediaStorage,
+      authVerifier: allowAllAuthVerifier,
+      docsDir: process.cwd() + '/docs',
+    });
+    await pieceStore.createPiece({
+      slug: 'birads',
+      title: 'BI-RADS',
+      format: 'reel_educativo',
+      status: 'edited',
+    });
+    const base = '/api/pieces/birads/media/cover';
+    const upload = async (filename: string, contentType: string) => {
+      const res = await app.inject({
+        method: 'POST',
+        url: `${base}/upload-url`,
+        payload: { filename, contentType },
+      });
+      expect(res.statusCode).toBe(200);
+      const { objectKey } = res.json();
+      mediaStorage.putObject(objectKey, Buffer.from(filename), contentType);
+      return app.inject({ method: 'POST', url: `${base}/complete`, payload: { objectKey } });
+    };
+
+    expect((await app.inject({ method: 'GET', url: `${base}/url` })).statusCode).toBe(404);
+
+    const first = await upload('portada final.JPEG', 'image/jpeg');
+    expect(first.json().piece.media.cover).toBe('pieces/birads/cover.jpg');
+    expect(first.json().piece.status).toBe('edited');
+    expect((await app.inject({ method: 'GET', url: `${base}/url` })).json().url).toContain(
+      'presigned-get',
+    );
+
+    const replaced = await upload('nueva.png', 'image/png');
+    expect(replaced.json().piece.media.cover).toBe('pieces/birads/cover.png');
+    expect(await mediaStorage.objectExists('pieces/birads/cover.jpg')).toBe(false);
+
+    const gif = await app.inject({
+      method: 'POST',
+      url: `${base}/upload-url`,
+      payload: { filename: 'anim.gif', contentType: 'image/gif' },
+    });
+    expect(gif.statusCode).toBe(415);
+
+    const deleted = await app.inject({ method: 'DELETE', url: base });
+    expect(deleted.json().piece.media.cover).toBeNull();
+    expect(deleted.json().piece.status).toBe('edited');
+    expect(await mediaStorage.objectExists('pieces/birads/cover.png')).toBe(false);
+
+    await app.close();
+  });
 });

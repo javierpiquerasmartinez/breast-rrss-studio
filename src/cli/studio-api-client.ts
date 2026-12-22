@@ -7,7 +7,7 @@ import type {
   PieceStatus,
   UpdatePieceInput,
 } from '../shared/piece.js';
-import { ALLOWED_VIDEO_EXTENSIONS } from '../server/media-routes.js';
+import { ALLOWED_COVER_EXTENSIONS, ALLOWED_VIDEO_EXTENSIONS } from '../server/media-routes.js';
 
 export interface StudioApiClientOptions {
   apiUrl?: string;
@@ -24,6 +24,7 @@ function resolveContentType(filePath: string): string {
   if (ext === '.m4v') return 'video/x-m4v';
   if (ext === '.png') return 'image/png';
   if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+  if (ext === '.webp') return 'image/webp';
   if (ext === '.json') return 'application/json';
   return 'application/octet-stream';
 }
@@ -176,7 +177,7 @@ export class StudioApiClient {
 
   async uploadLocalMediaFile(
     slug: string,
-    kind: 'raw' | 'edited' | 'thumbnail' | 'thumbnail_config',
+    kind: 'raw' | 'edited' | 'cover' | 'thumbnail' | 'thumbnail_config',
     localFilePath: string,
   ): Promise<{ piece: Piece; objectKey: string }> {
     const stat = await fs.stat(localFilePath);
@@ -192,6 +193,15 @@ export class StudioApiClient {
       if (!ALLOWED_VIDEO_EXTENSIONS.has(ext)) {
         throw new Error(
           `Extensión de vídeo no soportada (${ext || 'sin extensión'}). Usa: ${[...ALLOWED_VIDEO_EXTENSIONS].join(', ')}`,
+        );
+      }
+    }
+
+    if (kind === 'cover') {
+      const ext = path.extname(localFilePath).toLowerCase();
+      if (!ALLOWED_COVER_EXTENSIONS.has(ext)) {
+        throw new Error(
+          `Extensión de portada no soportada (${ext || 'sin extensión'}). Usa: ${[...ALLOWED_COVER_EXTENSIONS].join(', ')}`,
         );
       }
     }
@@ -232,7 +242,7 @@ export class StudioApiClient {
 
   async downloadMediaToFile(
     slug: string,
-    kind: 'raw' | 'edited' | 'thumbnail' | 'thumbnail_config',
+    kind: 'raw' | 'edited' | 'cover' | 'thumbnail' | 'thumbnail_config',
     targetDir: string,
   ): Promise<{ localPath: string; objectKey: string }> {
     const { url, objectKey } = await this.requestJson<{ url: string; objectKey: string }>(

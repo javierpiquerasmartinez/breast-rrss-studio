@@ -30,6 +30,10 @@ _Avoid_: Agenda, cronograma
 El conjunto de documentos maestros de la creadora (formatos, estilo y tono, fuentes científicas permitidas, disclaimers y ejemplos de estilo) que rigen la investigación y la redacción.
 _Avoid_: Prompts, contexto, wiki
 
+**Portada**:
+La imagen fija vertical (`9:16`) que representa una **Pieza** en la cuadrícula del perfil y como miniatura del Reel. Se guarda en Cloudflare R2 (`pieces/<slug>/cover.<ext>`) y no cambia el estado de la **Pieza**. En código y esquema técnico se denomina `media.cover`.
+_Avoid_: Miniatura, thumbnail, cover (en textos para la creadora)
+
 **Tema Evergreen**:
 Un tema atemporal de divulgación médica basado en dudas frecuentes de pacientes que no depende de la actualidad científica del día.
 _Avoid_: Tema genérico, relleno

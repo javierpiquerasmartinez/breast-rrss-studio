@@ -127,9 +127,11 @@ export async function fetchCalendarEvents(params?: {
   return data.events;
 }
 
+export type PieceMediaKind = 'raw' | 'edited' | 'cover';
+
 export async function fetchPieceMediaUrl(
   slug: string,
-  kind: 'raw' | 'edited' | 'thumbnail' | 'thumbnail_config',
+  kind: PieceMediaKind | 'thumbnail' | 'thumbnail_config',
 ): Promise<string | null> {
   const response = await authorizedFetch(
     `/api/pieces/${encodeURIComponent(slug)}/media/${kind}/url`,
@@ -145,8 +147,21 @@ export async function fetchPieceMediaUrl(
 }
 
 export async function uploadRawVideo(slug: string, file: File): Promise<Piece> {
+  return uploadPieceMedia(slug, 'raw', file, 'el vídeo bruto');
+}
+
+export async function uploadCoverImage(slug: string, file: File): Promise<Piece> {
+  return uploadPieceMedia(slug, 'cover', file, 'la portada');
+}
+
+async function uploadPieceMedia(
+  slug: string,
+  kind: 'raw' | 'cover',
+  file: File,
+  label: string,
+): Promise<Piece> {
   const presignRes = await authorizedFetch(
-    `/api/pieces/${encodeURIComponent(slug)}/media/raw/upload-url`,
+    `/api/pieces/${encodeURIComponent(slug)}/media/${kind}/upload-url`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -163,7 +178,7 @@ export async function uploadRawVideo(slug: string, file: File): Promise<Piece> {
     error?: string;
   };
   if (!presignRes.ok || !presignData.uploadUrl || !presignData.objectKey) {
-    throw new Error(presignData.error ?? 'No se pudo preparar la subida del vídeo bruto.');
+    throw new Error(presignData.error ?? `No se pudo preparar la subida (${label}).`);
   }
 
   const putRes = await fetch(presignData.uploadUrl, {
@@ -172,11 +187,11 @@ export async function uploadRawVideo(slug: string, file: File): Promise<Piece> {
     body: file,
   });
   if (!putRes.ok) {
-    throw new Error('Error al subir el vídeo bruto a Cloudflare R2.');
+    throw new Error(`Error al subir ${label} a Cloudflare R2.`);
   }
 
   const completeRes = await authorizedFetch(
-    `/api/pieces/${encodeURIComponent(slug)}/media/raw/complete`,
+    `/api/pieces/${encodeURIComponent(slug)}/media/${kind}/complete`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -185,14 +200,14 @@ export async function uploadRawVideo(slug: string, file: File): Promise<Piece> {
   );
   const completeData = (await completeRes.json()) as { piece?: Piece; error?: string };
   if (!completeRes.ok || !completeData.piece) {
-    throw new Error(completeData.error ?? 'No se pudo vincular el vídeo bruto subido.');
+    throw new Error(completeData.error ?? `No se pudo vincular ${label}.`);
   }
   return completeData.piece;
 }
 
 export async function deletePieceMedia(
   slug: string,
-  kind: 'raw' | 'edited',
+  kind: PieceMediaKind,
 ): Promise<Piece> {
   const response = await authorizedFetch(
     `/api/pieces/${encodeURIComponent(slug)}/media/${kind}`,
@@ -202,7 +217,7 @@ export async function deletePieceMedia(
   );
   const data = (await response.json()) as { piece?: Piece; error?: string };
   if (!response.ok || !data.piece) {
-    throw new Error(data.error ?? 'No se pudo eliminar el vídeo.');
+    throw new Error(data.error ?? 'No se pudo eliminar el archivo.');
   }
   return data.piece;
 }

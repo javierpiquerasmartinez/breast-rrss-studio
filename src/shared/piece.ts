@@ -134,12 +134,15 @@ const defaultPlatforms = (): Platforms => ({
 export const MediaPathsSchema = z.object({
   raw: z.string().nullable().default(null),
   edited: z.string().nullable().default(null),
+  /** Portada (miniatura) del Reel: imagen JPG/PNG/WebP en `pieces/<slug>/cover.<ext>` (R2). */
+  cover: z.string().nullable().default(null),
 });
 export type MediaPaths = z.infer<typeof MediaPathsSchema>;
 
 const defaultMediaPaths = (): MediaPaths => ({
   raw: null,
   edited: null,
+  cover: null,
 });
 
 export const ScriptSectionsSchema = z.object({

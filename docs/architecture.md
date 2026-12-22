@@ -20,7 +20,7 @@ flowchart LR
     SupabaseDB["Supabase Postgres (Piezas + Base de Conocimiento)"]
     SupabaseAuth["Supabase Auth (Email/contraseña privado)"]
     SupabaseRT["Supabase Realtime (Sincronización en vivo)"]
-    R2["Cloudflare R2 privado (raw.*, edited.*, thumbnail.*)"]
+    R2["Cloudflare R2 privado (raw.*, edited.*, cover.*, thumbnail.*)"]
   end
 
   Browser <-->|"HTTPS + JWT Supabase"| Vercel
@@ -31,7 +31,7 @@ flowchart LR
   Agents -->|"Invocan skills"| CLI
   Agents -->|"Invocan postproducción local"| VideoCLI
   CLI <-->|"HTTPS + STUDIO_API_TOKEN"| Vercel
-  CLI -->|"Subida directa raw.* (Presigned PUT)"| R2
+  CLI -->|"Subida directa raw.*, edited.* y cover.* (Presigned PUT)"| R2
   VideoCLI <-->|"Descarga raw / Sube edited (Presigned URLs)"| R2
   VideoCLI <-->|"Lee Pieza / marca Editado"| Vercel
 
@@ -46,8 +46,8 @@ flowchart LR
 | Dato / Recurso | Dónde vive | Acceso y privacidad | Quién escribe |
 | --- | --- | --- | --- |
 | **Piezas** (`pieces`) | Tabla Postgres en **Supabase** (`supabase/schema.sql`) | Privado (JWT Supabase o `STUDIO_API_TOKEN`) | App web y agentes (vía `studio-pieces.ts` / `studio-video-editor.ts`) |
-| **Base de Conocimiento** (`context_documents`) | Tabla Postgres en **Supabase** (`formatos.md`, `estilo_y_tono.md`, `fuentes_cientificas.md`, `disclaimers.md`, `ejemplos_aprobados/*`) | Privado (JWT Supabase o `STUDIO_API_TOKEN`) | Creadora (app web) y agentes (`studio-pieces context update` con confirmación explícita) |
-| Vídeos y **Miniaturas** (`raw.*`, `edited.*`, `thumbnail.png`, `thumbnail-config.json`) | Bucket privado en **Cloudflare R2** (`pieces/<slug>/*`) | Privado mediante *presigned URLs* temporales (sin acceso público directo) | App web (subida directa PUT a R2) y agentes (`link-raw-video` / `studio-video-editor.ts`) |
+| **Base de Conocimiento** (`context_documents`) | Tabla Postgres en **Supabase** (`formatos.md`, `estilo_y_tono.md`, `guia_estilos_visual.md`, `fuentes_cientificas.md`, `disclaimers.md`, `ejemplos_aprobados/*`) | Privado (JWT Supabase o `STUDIO_API_TOKEN`) | Creadora (app web) y agentes (`studio-pieces context update` con confirmación explícita) |
+| Vídeos y **Portada** (`raw.*`, `edited.*`, `cover.*`, `thumbnail.png`, `thumbnail-config.json`) | Bucket privado en **Cloudflare R2** (`pieces/<slug>/*`) | Privado mediante *presigned URLs* temporales (sin acceso público directo) | App web (subida directa PUT a R2) y agentes (`link-raw-video` / `link-edited-video` / `link-cover` / `studio-video-editor.ts`) |
 | Caché de postproducción (`graphics/`, proyecto CapCut) | Disco local del Mac donde se edita (`.studio-cache/<slug>/media/`, excluido de Git) | Local al Mac de edición | `studio-video-editor.ts` (Whisper, HyperFrames, CapCut) |
 | Documentación viva (`docs/*.md`) | Repositorio Git empaquetado en el despliegue de Vercel | Solo lectura autenticada (`/api/guide`) | Desarrolladores y agentes al cambiar el sistema |
 
@@ -75,7 +75,7 @@ stateDiagram-v2
 ### Reglas de transición automática
 
 1. **Solo `Radar` en investigación:** el agente investigador (`studio-researcher`) crea **Piezas** exclusivamente en estado **Radar** (`radar`), nunca en **Borrador** sin aprobación previa de la creadora.
-2. **Vídeo bruto → `Pendiente de editar`:** al completar la subida de un vídeo bruto a Cloudflare R2 desde la app web o con `studio-pieces.ts link-raw-video`, la **Pieza** pasa automáticamente a **Pendiente de editar** (`to_edit`).
+2. **Vídeo bruto → `Pendiente de editar`:** al completar la subida de un vídeo bruto a Cloudflare R2 desde la app web o con `studio-pieces.ts link-raw-video`, la **Pieza** pasa automáticamente a **Pendiente de editar** (`to_edit`). La **Portada** (`media.cover`) es independiente y **no** cambia el estado.
 3. **Primera plataforma publicada → `Publicado`:** al marcar cualquiera de las plataformas (`instagram`, `tiktok` o `youtube`) en estado `publicado`, la **Pieza** pasa automáticamente a **Publicado** (`published`), manteniendo visibles en el **Calendario Editorial** el resto de plataformas pendientes o agendadas.
 
 ## 4. Flujo de datos y sincronización en vivo

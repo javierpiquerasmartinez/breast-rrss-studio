@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { PIECE_STATUS_LABELS, type Piece } from '../../shared/piece.js';
-import { deletePieceMedia, fetchPieceMediaUrl, uploadRawVideo } from '../api.js';
+import {
+  deletePieceMedia,
+  fetchPieceMediaUrl,
+  uploadCoverImage,
+  uploadRawVideo,
+  type PieceMediaKind,
+} from '../api.js';
 
 interface MediaPanelProps {
   piece: Piece;
@@ -9,9 +15,12 @@ interface MediaPanelProps {
 
 export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [deletingKind, setDeletingKind] = useState<'raw' | 'edited' | null>(null);
+  const [deletingKind, setDeletingKind] = useState<PieceMediaKind | null>(null);
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [rawUrl, setRawUrl] = useState<string | null>(null);
   const [editedUrl, setEditedUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +62,24 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
     };
   }, [piece.slug, piece.media.edited, piece.updated_at]);
 
+  useEffect(() => {
+    let active = true;
+    if (!piece.media.cover) {
+      setCoverUrl(null);
+      return;
+    }
+    fetchPieceMediaUrl(piece.slug, 'cover')
+      .then((url) => {
+        if (active) setCoverUrl(url);
+      })
+      .catch(() => {
+        if (active) setCoverUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [piece.slug, piece.media.cover, piece.updated_at]);
+
   async function handleFileUpload(file: File) {
     setError(null);
     setSuccessMessage(null);
@@ -70,7 +97,30 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
     }
   }
 
-  async function handleDeleteMedia(kind: 'raw' | 'edited') {
+  async function handleCoverUpload(file: File) {
+    setError(null);
+    setSuccessMessage(null);
+    setIsUploadingCover(true);
+    try {
+      const updated = await uploadCoverImage(piece.slug, file);
+      onPieceUpdated(updated);
+      setSuccessMessage('Portada subida a la nube. El estado de la pieza no cambia.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al subir la portada.');
+    } finally {
+      setIsUploadingCover(false);
+    }
+  }
+
+  function handleCoverInputChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) {
+      void handleCoverUpload(file);
+    }
+  }
+
+  async function handleDeleteMedia(kind: PieceMediaKind) {
     setError(null);
     setSuccessMessage(null);
     setDeletingKind(kind);
@@ -80,7 +130,9 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
       setSuccessMessage(
         kind === 'raw'
           ? 'Vídeo bruto eliminado de Cloudflare R2.'
-          : 'Vídeo editado eliminado de Cloudflare R2.',
+          : kind === 'edited'
+            ? 'Vídeo editado eliminado de Cloudflare R2.'
+            : 'Portada eliminada de Cloudflare R2.',
       );
     } catch (err) {
       setError(
@@ -187,7 +239,7 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
-                  disabled={isUploading || deletingKind !== null}
+                  disabled={isUploading || isUploadingCover || deletingKind !== null}
                   onClick={() => void handleDeleteMedia('raw')}
                   aria-label="Eliminar vídeo bruto"
                 >
@@ -222,7 +274,7 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
-                  disabled={isUploading || deletingKind !== null}
+                  disabled={isUploading || isUploadingCover || deletingKind !== null}
                   onClick={() => void handleDeleteMedia('edited')}
                   aria-label="Eliminar vídeo editado"
                 >
@@ -244,6 +296,58 @@ export function MediaPanel({ piece, onPieceUpdated }: MediaPanelProps) {
           ) : (
             <div className="media-empty">
               Todavía no hay vídeo final editado disponible para previsualizar.
+            </div>
+          )}
+        </div>
+        <div className="media-player-card">
+          <div className="media-player-header">
+            <h3>Portada</h3>
+            <div className="media-player-header-actions">
+              {piece.media.cover && (
+                <span className="media-path-badge">{piece.media.cover}</span>
+              )}
+              <input
+                ref={coverInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={handleCoverInputChange}
+                disabled={isUploadingCover}
+                aria-label="Archivo de portada"
+              />
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                disabled={isUploadingCover || deletingKind !== null}
+                onClick={() => coverInputRef.current?.click()}
+              >
+                {isUploadingCover ? 'Subiendo…' : piece.media.cover ? 'Cambiar' : 'Subir portada'}
+              </button>
+              {piece.media.cover && (
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  disabled={isUploadingCover || deletingKind !== null}
+                  onClick={() => void handleDeleteMedia('cover')}
+                  aria-label="Eliminar portada"
+                >
+                  {deletingKind === 'cover' ? 'Eliminando…' : 'Eliminar'}
+                </button>
+              )}
+            </div>
+          </div>
+          {piece.media.cover && coverUrl ? (
+            <img
+              key={`cover-${piece.media.cover}-${piece.updated_at}`}
+              className="media-cover"
+              src={coverUrl}
+              alt={`Portada de «${piece.title}»`}
+            />
+          ) : piece.media.cover ? (
+            <div className="media-empty">Cargando portada…</div>
+          ) : (
+            <div className="media-empty">
+              Aún no hay portada. Sube una imagen JPG, PNG o WebP en formato 9:16.
             </div>
           )}
         </div>

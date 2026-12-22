@@ -25,7 +25,7 @@ export function buildDailyRadarPrompt(options: DailyRadarPromptOptions): string 
     `Ejecuta la investigación matutina del ${isoDate} siguiendo estrictamente la skill \`studio-researcher\` (.agents/skills/studio-researcher/SKILL.md).`,
     '',
     'Reglas obligatorias para esta ejecución automatizada:',
-    '1. Carga `context/fuentes_cientificas.md` y `context/formatos.md` antes de investigar.',
+    '1. Carga `fuentes_cientificas.md` y `formatos.md` con `pnpm tsx src/cli/studio-pieces.ts context get <nombre>` antes de investigar.',
     `2. Ejecuta \`pnpm tsx src/cli/studio-pieces.ts list\` para revisar todo el histórico (${options.existingPieces.length} Piezas registradas, incluidas ${discardedCount} en estado Descartado como memoria negativa estricta) y evita cualquier duplicado de estudio, titular o enfoque.`,
     '3. Busca novedades científicas recientes en las fuentes permitidas (Nivel 1 y Nivel 2) y crea entre 1 y 3 Piezas nuevas.',
     '4. Si hoy no existe actualidad científica relevante en las fuentes permitidas, propone exactamente 1 Tema Evergreen (`format: "evergreen"`) basado en dudas frecuentes de pacientes y respaldado por guías vigentes (SEDIM, EUSOBI, ACR, ECIBC).',
